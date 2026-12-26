@@ -2,14 +2,20 @@
 
 Application web qui surveille l'usage des abonnements Claude Code et Codex, et relance une fenêtre d'usage après un reset.
 
-En service en production depuis le 17 septembre 2026 sur [`https://monitor.llm.elyspio.fr`](https://monitor.llm.elyspio.fr) (LXC, service systemd derrière HAProxy), en remplacement du cron `llm-wake-up`.
+Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor), pour une seule personne sur un petit serveur (4 Go de RAM, sans Docker) :
 
-- API ASP.NET Core 10 (`LlmUsageMonitor.Api/`), SPA Vite+ / React (`LlmUsageMonitor.Front/`), orchestration Aspire (`LlmUsageMonitor.AppHost/`).
-- Collecteur d'usage en tokens des postes (package npm importé par Elytools, et CLI `llm-usage` installable seul) : `LlmUsageMonitor.Collector/`.
-- Déploiement sur le LXC : `deploy/`.
+| Rôle | Origine | Ce fork |
+| --- | --- | --- |
+| Données | MongoDB | SQLite, un seul fichier |
+| Tâches planifiées | Hangfire dans MongoDB | Hangfire en mémoire, tâches recréées au démarrage |
+| Connexion | Keycloak | compte Tailscale, transmis par `tailscale serve` |
+
+- API ASP.NET Core (`LlmUsageMonitor.Api/`), SPA Vite+ / React (`LlmUsageMonitor.Front/`), orchestration Aspire (`LlmUsageMonitor.AppHost/`).
+- Collecteur d'usage en tokens des postes, CLI `llm-usage` : `LlmUsageMonitor.Collector/`.
+- Déploiement : `deploy/`.
 
 ```sh
 aspire run
 ```
 
-Spécification : [PRD](https://github.com/Elyspio/llm-usage-monitor/issues/19) (fermé, livré). Tests et règles de travail : [AGENTS.md](AGENTS.md). Mise en service et retour arrière : [deploy/README.md](deploy/README.md).
+Tests et règles de travail : [AGENTS.md](AGENTS.md). Installation, sauvegarde et accès : [deploy/README.md](deploy/README.md).

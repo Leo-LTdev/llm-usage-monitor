@@ -1,30 +1,32 @@
 # LLM Usage Monitor
 
-Surveille l'usage des abonnements Claude Code et Codex, et relance une fenêtre d'usage après un reset. Production : <https://monitor.llm.elyspio.fr>.
+Surveille l'usage des abonnements Claude Code et Codex, et relance une fenêtre d'usage après un reset. Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor) : SQLite et Tailscale à la place de MongoDB et Keycloak.
 
-Toute évolution repart d'une nouvelle issue. Trace des décisions : [PRD](https://github.com/Elyspio/llm-usage-monitor/issues/19), [map Wayfinder](https://github.com/Elyspio/llm-usage-monitor/issues/1).
+Trace des décisions du projet d'origine : [PRD](https://github.com/Elyspio/llm-usage-monitor/issues/19), [map Wayfinder](https://github.com/Elyspio/llm-usage-monitor/issues/1).
 
 ## Lancer et tester
 
 `aspire run` lance l'application en local ; les CLIs `claude` et `codex` doivent être connectés.
 
-Build et tests verts en local avant chaque merge : les PRs n'ont pas de CI. Docker démarré requis.
+Build et tests verts en local avant chaque merge : les PRs n'ont pas de CI.
 
 - Backend : `dotnet build LlmUsageMonitor.slnx`, puis `dotnet test --solution LlmUsageMonitor.slnx`.
 - `LlmUsageMonitor.Front/` et `LlmUsageMonitor.Collector/` : `pnpm install`, `pnpm check`, `pnpm test`, `pnpm build`.
 
 ## Règles
 
-- Auth : la `FallbackPolicy` exige le rôle admin et un token de l'application ; un endpoint anonyme se déclare par `AllowAnonymous`. Les tokens des collecteurs, gardés sur les postes, n'ouvrent que `AdminPolicy.UploadName`.
+- Auth : `tailscale serve` écrit le compte dans `Tailscale-User-Login` ; la `FallbackPolicy` n'accepte que celui de `Tailscale:Login`, un endpoint anonyme se déclare par `AllowAnonymous`. L'en-tête n'est fiable que depuis la boucle locale : ne jamais retirer `UseLocalProxyOnly`, ni écouter ailleurs que sur `127.0.0.1`. L'identité suit chaque requête comme un cookie : toute écriture passe par `UseSameSiteWrites`, donc aucun `GET` ne modifie quoi que ce soit.
 - Changement d'API : le build de `WebApi` réécrit `LlmUsageMonitor.Front/openapi/llm-usage-monitor.json`, `pnpm gen:api` régénère le client ; commiter les deux.
-- Ce build démarre l'application sans MongoDB : tout service qui se connecte à sa construction s'exclut via `OpenApiGeneration.IsRunning`.
+- Ce build démarre l'application sans base ni compte : tout service qui ouvre la base à sa construction s'exclut via `OpenApiGeneration.IsRunning`.
+- Schéma SQLite : créé au démarrage par `SqliteStorageInitializer` (`CREATE … IF NOT EXISTS`), sans migration ; une colonne ajoutée à une table existante demande un `ALTER TABLE`.
+- Dépôt public : aucune adresse, aucun compte ni sujet ntfy.
 - CSP de prod : un script inline ou un appel vers un nouvel hôte s'ajoute dans `ProductionHosting.ContentSecurityPolicy`.
 - Le paquet `typescript` du front reste en 6.x : `@hey-api/openapi-ts` utilise l'API JavaScript du compilateur, absente de TypeScript 7.
 - Fixtures des adapters CLI anonymisées (aucun token, id de compte ni email). Après une mise à jour des vrais CLIs, valider leur comportement à la main.
 
 ## Releases
 
-Après le squash-merge, taguer le composant touché (fonctionnalité = mineure, correctif = patch) :
+Taguer le composant touché (fonctionnalité = mineure, correctif = patch) :
 
 - serveur ou front : `vX.Y.Z` ;
 - collecteur : monter `version` de son `package.json` dans la PR, puis `collector-vX.Y.Z` ;

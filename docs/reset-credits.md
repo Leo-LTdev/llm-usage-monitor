@@ -14,7 +14,7 @@ Réglages : `/api/settings/reset-credits`, indépendants des prompts de relance,
 
 ## Journal
 
-La collection Mongo `resetCreditRuns` conserve les tentatives et clés d'idempotence avant l'appel externe. Les reprises réutilisent la clé. Les entrées terminées expirent après 90 jours ; les demandes en cours restent conservées.
+La table SQLite `reset_credit_runs` conserve les tentatives et clés d'idempotence avant l'appel externe. Les reprises réutilisent la clé. Les entrées terminées expirent après 90 jours ; les demandes en cours restent conservées.
 
 ## Fournisseurs
 
