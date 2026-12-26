@@ -1,14 +1,9 @@
 using System.Net;
 using System.Text.Json;
-using System.Xml.Linq;
 using Cronos;
 using LlmUsageMonitor.Abstractions.Interfaces.Adapters;
 using LlmUsageMonitor.Adapters.Hangfire;
-using LlmUsageMonitor.Adapters.MongoDB;
 using LlmUsageMonitor.Adapters.Ntfy;
-using Microsoft.Extensions.DependencyInjection;
-using MongoDB.Bson;
-using MongoDB.Driver;
 using Shouldly;
 using Xunit;
 
@@ -92,40 +87,5 @@ public sealed class HangfireSchedulerTests
 
 		// "*/N" restarts at each hour: with N not dividing 60, the last gap of every hour would be shorter.
 		occurrences.Zip(occurrences.Skip(1), (previous, next) => next - previous).Distinct().ShouldHaveSingleItem().TotalMinutes.ShouldBeLessThanOrEqualTo((double)minutes);
-	}
-}
-
-public sealed class MongoDataProtectionTests(MongoFixture mongo) : IClassFixture<MongoFixture>
-{
-	private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-	[Fact]
-	public void The_key_ring_is_stored_and_read_back()
-	{
-		var database = new MongoClient(mongo.CreateDatabaseUrl()).GetDatabase($"tests-{Guid.NewGuid():N}");
-		var repository = new MongoXmlRepository(database);
-
-		repository.StoreElement(new XElement("key", new XAttribute("id", "1")), "key-1");
-		repository.StoreElement(new XElement("key", new XAttribute("id", "2")), "key-2");
-
-		repository.GetAllElements().Select(element => element.Attribute("id")!.Value).ShouldBe(["1", "2"]);
-	}
-
-	[Fact]
-	public async Task A_secret_protected_by_one_process_is_read_by_the_next_one()
-	{
-		var url = mongo.CreateDatabaseUrl();
-		string protectedToken;
-		await using (var first = await mongo.CreateServices(url))
-		{
-			protectedToken = first.GetRequiredService<ISecretProtector>().Protect("tk_secret");
-		}
-
-		await using var next = await mongo.CreateServices(url);
-
-		protectedToken.ShouldNotContain("tk_secret");
-		next.GetRequiredService<ISecretProtector>().Unprotect(protectedToken).ShouldBe("tk_secret");
-		var keys = await next.GetRequiredService<IMongoDatabase>().GetCollection<BsonDocument>(Collections.DataProtectionKeys).CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: Token);
-		keys.ShouldBe(1);
 	}
 }

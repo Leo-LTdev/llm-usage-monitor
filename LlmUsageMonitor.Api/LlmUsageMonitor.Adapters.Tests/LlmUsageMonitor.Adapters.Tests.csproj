@@ -10,7 +10,6 @@
         <PackageReference Include="Cronos" Version="0.13.0"/>
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0"/>
         <PackageReference Include="Shouldly" Version="4.3.0"/>
-        <PackageReference Include="Testcontainers.MongoDb" Version="4.17.0"/>
         <!-- Runs on Microsoft.Testing.Platform (global.json): neither Microsoft.NET.Test.Sdk nor xunit.runner.visualstudio. -->
         <PackageReference Include="xunit.v3" Version="4.0.4"/>
     </ItemGroup>
@@ -21,7 +20,6 @@
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.Copilot\LlmUsageMonitor.Adapters.Copilot.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.Hangfire\LlmUsageMonitor.Adapters.Hangfire.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.LiteLlm\LlmUsageMonitor.Adapters.LiteLlm.csproj"/>
-        <ProjectReference Include="..\LlmUsageMonitor.Adapters.MongoDB\LlmUsageMonitor.Adapters.MongoDB.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.Ntfy\LlmUsageMonitor.Adapters.Ntfy.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.Sqlite\LlmUsageMonitor.Adapters.Sqlite.csproj"/>
         <!-- Built first, then copied into fake-cli-bin/ by CopyFakeCli (on Linux, the SDK copies the fake-cli apphost itself next to the tests): the CLI adapters run it in place of claude and codex. -->
