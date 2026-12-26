@@ -1,5 +1,5 @@
 # Publishes a release from a tag: vX.Y.Z for the server (executables linux-x64 / linux-arm64), collector-vX.Y.Z for the
-# collector (npm package and executables). A tag with a suffix (v1.2.0-rc.1) publishes a prerelease. Each series is gated
+# collector (executables). A tag with a suffix (v1.2.0-rc.1) publishes a prerelease. Each series is gated
 # by the tests of its component; a failed run can be re-run, the steps already published being skipped.
 # Dependencies run code while they are installed, tested and built: those jobs only read. The jobs allowed to publish run
 # nothing but the publication, on the artifacts of the previous ones. Actions are pinned by commit: a tag can be moved.
@@ -25,7 +25,6 @@ jobs:
   server-test:
     name: Server · tests
     if: startsWith(github.ref_name, 'v')
-    # MongoDB 8.0 cannot start on the newer kernel used by ubuntu-26.04 (SERVER-121912).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,13 +66,7 @@ jobs:
   server-build:
     name: Server · build
     needs: server-test
-    # The smoke test also needs MongoDB 8.0.
     runs-on: ubuntu-24.04
-    services:
-      mongo:
-        image: mongo:8.0
-        ports:
-          - 27017:27017
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,7 +94,7 @@ jobs:
           (cd release && sha256sum -- * > SHA256SUMS)
           cat release/SHA256SUMS
       - name: Smoke test (linux-x64)
-        run: bash deploy/scripts/smoke-test.sh release/llm-usage-monitor-linux-x64 mongodb://localhost:27017/llm-usage-monitor "$VERSION"
+        run: bash deploy/scripts/smoke-test.sh release/llm-usage-monitor-linux-x64 "$VERSION"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -160,7 +153,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
-      - name: Build the npm package
+      - name: Build the library
         run: pnpm build
       # The executables embed the Node.js of this runner (SEA): win-x64, linux-x64, linux-arm64.
       - name: Build the executables
@@ -176,22 +169,10 @@ jobs:
           (cd release && sha256sum -- * > SHA256SUMS)
           cat release/SHA256SUMS
 
-      - name: Pack the npm package
-        run: |
-          # npm silently drops what it "auto-corrects" (a bin path starting with ./ lost the llm-usage command).
-          if npm publish --dry-run 2>&1 | grep -q "auto-corrected"; then
-            npm publish --dry-run 2>&1 | grep -A5 "auto-corrected"
-            echo "::error::npm would rewrite package.json: run npm pkg fix and commit"
-            exit 1
-          fi
-          mkdir -p package
-          npm pack --pack-destination package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: collector-release
-          path: |
-            LlmUsageMonitor.Collector/release/
-            LlmUsageMonitor.Collector/package/
+          path: LlmUsageMonitor.Collector/release/
           if-no-files-found: error
           retention-days: 7
 
@@ -199,11 +180,9 @@ jobs:
     name: Collector · release
     needs: collector-build
     runs-on: ubuntu-latest
-    # The environment of the npm trusted publisher: the OIDC token must carry it.
-    environment: llm-usage-monitor
     permissions:
       contents: write
-      # npm trusted publishing (OIDC), provenance and signature of the attestation.
+      # Signature of the attestation.
       id-token: write
       attestations: write
     steps:
@@ -212,19 +191,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Its npm supports trusted publishing (11.5.1 or later). No registry-url: its .npmrc and placeholder NODE_AUTH_TOKEN
-      # would stand in for the trusted publishing token.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          check-latest: true
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: collector-release
-          path: artifacts
+          path: artifacts/release
 
       # Signed as this workflow on this tag: `llm-usage update` refuses an executable it does not cover (src/cli/provenance.ts).
-      # Before npm: the install of a published package needs it.
       - name: Attest the executables
         id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -234,17 +206,6 @@ jobs:
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
         run: cp "$BUNDLE" artifacts/release/attestation.sigstore.json
-      - name: Publish to npm
-        run: |
-          version=${TAG#collector-v}
-          name=$(node -p 'require("./LlmUsageMonitor.Collector/package.json").name')
-          if [[ -n "$(npm view "$name@$version" version 2> /dev/null)" ]]; then
-            echo "$name@$version already on npm"
-            exit 0
-          fi
-          tag=latest
-          [[ "$version" == *-* ]] && tag=next
-          npm publish ./artifacts/package/*.tgz --access public --tag "$tag"
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -21,7 +21,7 @@ $assets = @($executable, "llm-usage-monitor.service", "SHA256SUMS")
 
 if (Test-Path $output) { Remove-Item -Recurse -Force $output }
 $patterns = $assets | ForEach-Object { "--pattern", $_ }
-gh release download $tag --repo Elyspio/llm-usage-monitor --dir $output @patterns
+gh release download $tag --repo Leo-LTdev/llm-usage-monitor --dir $output @patterns
 if ($LASTEXITCODE -ne 0) { throw "Download of the release $tag failed" }
 
 # SHA256SUMS lists every asset of the release: "<hash>  <name>".
