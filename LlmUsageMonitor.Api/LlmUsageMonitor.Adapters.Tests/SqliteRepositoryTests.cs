@@ -182,7 +182,7 @@ public sealed class SqliteRepositoryTests(SqliteFixture sqlite) : IClassFixture<
 		await snapshots.Add(Provider.Claude, new(Now.AddMinutes(-3), [new("five_hour", 10, Now.AddHours(2), 300), new("seven_day", 20, null, 10_080)]), Token);
 		await snapshots.Add(Provider.Claude, new(Now, [new("five_hour", 12, Now.AddHours(2), 300)]), Token);
 
-		var series = await snapshots.GetHistory(Provider.Claude, null, Now.AddHours(-1), Now, TimeSpan.FromMinutes(1), Token);
+		var series = await snapshots.GetHistory(Provider.Claude, null, Now.AddHours(-1), Now, TimeSpan.FromMinutes(1), false, Token);
 
 		series.Select(item => item.WindowId).ShouldBe(["five_hour", "seven_day"]);
 		series[0].Points.Select(point => point.UsedPercent).ShouldBe([10, 12]);
@@ -198,8 +198,8 @@ public sealed class SqliteRepositoryTests(SqliteFixture sqlite) : IClassFixture<
 		for (var minute = 0; minute < 60; minute += 3)
 			await snapshots.Add(Provider.Codex, new(start.AddMinutes(minute), [new("codex/primary", minute, start.AddHours(5), 300)]), Token);
 
-		var fiveMinutes = (await snapshots.GetHistory(Provider.Codex, "codex/primary", start, Now, TimeSpan.FromMinutes(5), Token)).ShouldHaveSingleItem();
-		var hourly = (await snapshots.GetHistory(null, null, start, Now, TimeSpan.FromHours(1), Token)).ShouldHaveSingleItem();
+		var fiveMinutes = (await snapshots.GetHistory(Provider.Codex, "codex/primary", start, Now, TimeSpan.FromMinutes(5), false, Token)).ShouldHaveSingleItem();
+		var hourly = (await snapshots.GetHistory(null, null, start, Now, TimeSpan.FromHours(1), false, Token)).ShouldHaveSingleItem();
 
 		fiveMinutes.Points.Count.ShouldBe(12);
 		fiveMinutes.Points.Select(point => point.UsedPercent).Take(3).ShouldBe([3, 9, 12]);
@@ -207,6 +207,20 @@ public sealed class SqliteRepositoryTests(SqliteFixture sqlite) : IClassFixture<
 		fiveMinutes.Points[0].ResetsAt.ShouldBe(start.AddHours(5));
 		var point = hourly.Points.ShouldHaveSingleItem();
 		(point.UsedPercent, point.FetchedAt).ShouldBe((57, start.AddMinutes(57)));
+	}
+
+	[Fact]
+	public async Task History_keeps_the_highest_reading_of_each_bucket_for_the_peaks()
+	{
+		await using var services = await sqlite.CreateServices();
+		var snapshots = services.GetRequiredService<IUsageSnapshotRepository>();
+		var start = new DateTimeOffset(2026, 9, 10, 0, 0, 0, TimeSpan.Zero);
+		foreach (var (hour, used) in new[] { (1, 10.0), (9, 80.0), (23, 5.0), (30, 40.0), (40, 0.0) })
+			await snapshots.Add(Provider.Claude, new(start.AddHours(hour), [new("five_hour", used, null, 300)]), Token);
+
+		var points = (await snapshots.GetHistory(null, null, start, start.AddDays(2), TimeSpan.FromDays(1), true, Token)).ShouldHaveSingleItem().Points;
+
+		points.Select(point => (point.UsedPercent, point.FetchedAt)).ShouldBe([(80, start.AddHours(9)), (40, start.AddHours(30))]);
 	}
 
 	[Fact]
@@ -300,16 +314,16 @@ public sealed class SqliteRepositoryTests(SqliteFixture sqlite) : IClassFixture<
 		await credits.Start(pending with { Id = "ended", Status = ResetCreditRunStatus.Succeeded, EndedAt = Now }, Token);
 		var retention = services.GetServices<IHostedService>().OfType<SqliteRetention>().Single();
 
-		time.SetUtcNow(Now.AddDays(30).AddMinutes(1));
+		time.SetUtcNow(Now.AddDays(729));
 		await retention.Purge(Token);
-
-		(await snapshots.GetHistory(null, null, Now, Now.AddDays(1), TimeSpan.FromMinutes(1), Token)).ShouldHaveSingleItem().Points.ShouldHaveSingleItem().UsedPercent.ShouldBe(2);
+		(await snapshots.GetHistory(null, null, Now, Now.AddDays(1), TimeSpan.FromMinutes(1), false, Token)).ShouldHaveSingleItem().Points.Count.ShouldBe(2);
 		(await resets.GetLast(Provider.Codex, "codex/primary", Token)).ShouldNotBeNull();
 		(await runs.GetRecent(10, Token)).ShouldHaveSingleItem();
 
-		time.SetUtcNow(Now.AddDays(90).AddMinutes(1));
+		time.SetUtcNow(Now.AddDays(730).AddMinutes(1));
 		await retention.Purge(Token);
 
+		(await snapshots.GetHistory(null, null, Now, Now.AddDays(1), TimeSpan.FromMinutes(1), false, Token)).ShouldHaveSingleItem().Points.ShouldHaveSingleItem().UsedPercent.ShouldBe(2);
 		(await resets.GetLast(Provider.Codex, "codex/primary", Token)).ShouldBeNull();
 		(await runs.GetRecent(10, Token)).ShouldBeEmpty();
 		(await credits.GetRecent(Provider.Codex, 10, Token)).ShouldHaveSingleItem().Id.ShouldBe("pending");

@@ -17,8 +17,11 @@ public interface IDashboardService
 
 public interface IHistoryService
 {
-	/// <summary>Returns the snapshots and triggers of the last 24 hours or 7 days.</summary>
+	/// <summary>Returns the snapshots and triggers of the <paramref name="range" /> ending now.</summary>
 	Task<UsageHistory> Get(Provider? provider, string? windowId, TimeSpan range, CancellationToken cancellationToken);
+
+	/// <summary>Returns the snapshots and triggers of a period, cut at the current time.</summary>
+	Task<UsageHistory> Get(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
 }
 
 /// <summary>

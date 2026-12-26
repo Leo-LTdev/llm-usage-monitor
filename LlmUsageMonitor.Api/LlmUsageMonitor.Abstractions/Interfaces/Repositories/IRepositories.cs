@@ -6,8 +6,8 @@ public interface IUsageSnapshotRepository
 {
 	Task Add(Provider provider, UsageReading reading, CancellationToken cancellationToken);
 
-	/// <summary>One point per window and <paramref name="bucket" />: the last reading of the bucket.</summary>
-	Task<IReadOnlyList<UsageSeries>> GetHistory(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, TimeSpan bucket, CancellationToken cancellationToken);
+	/// <summary>One point per window and <paramref name="bucket" />: the last reading of the bucket, or the highest one with <paramref name="peaks" />.</summary>
+	Task<IReadOnlyList<UsageSeries>> GetHistory(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, TimeSpan bucket, bool peaks, CancellationToken cancellationToken);
 }
 
 public interface IResetRepository

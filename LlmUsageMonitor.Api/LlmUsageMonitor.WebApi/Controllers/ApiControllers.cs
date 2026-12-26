@@ -14,21 +14,32 @@ namespace LlmUsageMonitor.Controllers;
 [Route("api/history")]
 public sealed class HistoryController(IHistoryService history) : ControllerBase
 {
-	/// <summary>Snapshots per window and triggers of the last 24 hours (<c>24h</c>) or 7 days (<c>7d</c>).</summary>
+	private static readonly Dictionary<string, TimeSpan> Ranges = new()
+	{
+		["24h"] = TimeSpan.FromHours(24),
+		["7d"] = TimeSpan.FromDays(7),
+		["30d"] = TimeSpan.FromDays(30),
+		["90d"] = TimeSpan.FromDays(90),
+		["1y"] = TimeSpan.FromDays(365)
+	};
+
+	/// <summary>
+	///     Snapshots per window and triggers of a range ending now (<c>24h</c>, <c>7d</c>, <c>30d</c>, <c>90d</c>, <c>1y</c>),
+	///     or of the period between <paramref name="from" /> and <paramref name="to" /> without a range.
+	/// </summary>
 	[HttpGet(Name = "GetHistory")]
 	[ProducesResponseType<UsageHistory>(StatusCodes.Status200OK)]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-	public async Task<ActionResult<UsageHistory>> Get([FromQuery] Provider? provider, [FromQuery] string? windowId, [FromQuery] string range, CancellationToken cancellationToken)
+	public async Task<ActionResult<UsageHistory>> Get([FromQuery] Provider? provider, [FromQuery] string? windowId, [FromQuery] string? range, [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
+		CancellationToken cancellationToken)
 	{
-		TimeSpan? span = range switch
+		if (range is null && from < to) return await history.Get(provider, windowId, from.Value, to.Value, cancellationToken);
+		if (range is null || !Ranges.TryGetValue(range, out var span))
 		{
-			"24h" => TimeSpan.FromHours(24),
-			"7d" => TimeSpan.FromDays(7),
-			_ => null
-		};
-		if (span is not { } value) return new RequestInvalid("range", "Possible values: 24h, 7d.").ToActionResult();
+			return new RequestInvalid("range", $"Possible values: {string.Join(", ", Ranges.Keys)}, or none with a from date before the to date.").ToActionResult();
+		}
 
-		return await history.Get(provider, windowId, value, cancellationToken);
+		return await history.Get(provider, windowId, span, cancellationToken);
 	}
 }
 

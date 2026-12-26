@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { UsageHistory } from "@/core/apis/generated/types.gen";
-import { describeChart, toChart } from "@components/dashboard/HistoryCard";
+import { customPeriod, describeChart, toChart } from "@components/dashboard/HistoryCard";
 import { describeUsageChart } from "@components/usage/UsageChart";
 
 describe("history chart", () => {
+	it("includes both days of a custom period and refuses missing or reversed dates", () => {
+		expect(customPeriod("2026-03-01", "2026-03-02")).toEqual({ from: new Date(2026, 2, 1).toISOString(), to: new Date(2026, 2, 3).toISOString() });
+		expect(customPeriod("2026-03-02", "2026-03-01")).toBeNull();
+		expect(customPeriod("", "2026-03-01")).toBeNull();
+	});
+
 	it("carries the last known value through missing readings and to the range end", () => {
 		const history: UsageHistory = {
 			from: "2026-09-17T10:00:00Z",
 			to: "2026-09-17T14:00:00Z",
+			peaks: false,
 			triggerRuns: [],
 			series: [
 				{
@@ -46,6 +53,8 @@ describe("history chart", () => {
 		];
 
 		expect(describeChart(series)).toEqual(["Claude · 5 h session: 80% remaining at the end of the period, lowest 40%.", "Codex · Weekly: no reading over the period."]);
+		// A peak is not the value at the end of the period.
+		expect(describeChart(series, true)[0]).toBe("Claude · 5 h session: lowest 40% remaining over the period.");
 	});
 
 	it("describes the usage chart with the total and the busiest step of each provider", () => {

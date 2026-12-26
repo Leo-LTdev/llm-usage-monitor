@@ -37,6 +37,22 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
           }
         ],
         "responses": {
@@ -1876,6 +1892,7 @@
         "required": [
           "from",
           "to",
+          "peaks",
           "series",
           "triggerRuns"
         ],
@@ -1888,6 +1905,9 @@
           "to": {
             "type": "string",
             "format": "date-time"
+          },
+          "peaks": {
+            "type": "boolean"
           },
           "series": {
             "type": "array",

@@ -47,7 +47,8 @@ public sealed record UsageSeries(Provider Provider, string WindowId, IReadOnlyLi
 /// <summary>
 ///     The history chart content: snapshots per window and the triggers of the period.
 /// </summary>
-public sealed record UsageHistory(DateTimeOffset From, DateTimeOffset To, IReadOnlyList<UsageSeries> Series, IReadOnlyList<TriggerRun> TriggerRuns);
+/// <param name="Peaks">Whether each point is the highest use of its bucket (long periods) instead of its last reading.</param>
+public sealed record UsageHistory(DateTimeOffset From, DateTimeOffset To, bool Peaks, IReadOnlyList<UsageSeries> Series, IReadOnlyList<TriggerRun> TriggerRuns);
 
 /// <summary>
 ///     A reset: the used share of a window dropped between two readings.

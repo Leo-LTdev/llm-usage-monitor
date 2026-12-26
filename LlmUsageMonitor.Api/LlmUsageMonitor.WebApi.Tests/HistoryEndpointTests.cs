@@ -38,6 +38,32 @@ public sealed class HistoryEndpointTests(ApiFactory factory) : IClassFixture<Api
 	}
 
 	[Fact]
+	public async Task A_past_period_is_read_between_two_dates()
+	{
+		var day = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
+		var snapshots = factory.Services.GetRequiredService<IUsageSnapshotRepository>();
+		foreach (var offset in new[] { -1, 0, 1, 2 })
+			await snapshots.Add(Provider.Copilot, new(day.AddDays(offset).AddHours(12), [new("premium_interactions", 10 + offset, null, null)]), Token);
+		using var client = factory.CreateAdminClient();
+
+		var history = await client.GetFromJsonAsync<JsonElement>("/api/history?provider=copilot&from=2026-03-01T00:00:00Z&to=2026-03-03T00:00:00Z", Token);
+
+		history.GetProperty("series")[0].GetProperty("points").EnumerateArray().Select(point => point.GetProperty("usedPercent").GetDouble()).ShouldBe([10, 11]);
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("?range=2y")]
+	[InlineData("?from=2026-03-01T00:00:00Z")]
+	[InlineData("?from=2026-03-02T00:00:00Z&to=2026-03-01T00:00:00Z")]
+	public async Task An_unknown_range_or_a_reversed_period_is_refused(string query)
+	{
+		using var client = factory.CreateAdminClient();
+
+		(await client.GetAsync($"/api/history{query}", Token)).StatusCode.ShouldBe(System.Net.HttpStatusCode.BadRequest);
+	}
+
+	[Fact]
 	public async Task A_window_can_be_read_alone()
 	{
 		var now = DateTimeOffset.UtcNow;

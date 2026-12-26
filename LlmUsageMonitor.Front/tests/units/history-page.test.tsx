@@ -93,6 +93,32 @@ describe("HistoryCard", () => {
 		expect(requests[0]).toBe("24h");
 	});
 
+	it("reads a year of peaks, then a period between two dates", async () => {
+		const queries: Record<string, string>[] = [];
+		server.use(
+			http.get(`${apiUrl}/api/history`, ({ request }) => {
+				queries.push(Object.fromEntries(new URL(request.url).searchParams));
+				return HttpResponse.json({ ...history24h, from: iso(-365 * 24 * hour), peaks: true });
+			})
+		);
+		renderPage(<HistoryPage />);
+		const card = await screen.findByRole("region", { name: "History" });
+		const period = within(card).getByRole("group", { name: "History period" });
+
+		fireEvent.click(within(period).getByRole("button", { name: "1 y" }));
+		await waitFor(() => expect(queries.at(-1)).toEqual({ range: "1y" }));
+		expect(await within(card).findByText(/moment of highest use.*First reading:/)).toBeTruthy();
+
+		fireEvent.click(within(period).getByRole("button", { name: "Custom" }));
+		fireEvent.change(within(card).getByLabelText("To"), { target: { value: "2026-03-02" } });
+		expect(within(card).getByText("Pick two dates, the first one before the second.")).toBeTruthy();
+		const count = queries.length;
+		fireEvent.change(within(card).getByLabelText("From"), { target: { value: "2026-03-01" } });
+		await waitFor(() => expect(queries.at(-1)).toEqual({ from: new Date(2026, 2, 1).toISOString(), to: new Date(2026, 2, 3).toISOString() }));
+		// Reversed dates were never sent.
+		expect(queries).toHaveLength(count + 1);
+	});
+
 	it("shows an error with a retry when the chart cannot be loaded", async () => {
 		server.use(http.get(`${apiUrl}/api/history`, () => HttpResponse.json({ title: "boom" }, { status: 503 })));
 

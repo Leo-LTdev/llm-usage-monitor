@@ -26,6 +26,9 @@ public sealed class AppConfig
 	/// </summary>
 	public Provider[] DisabledProviders { get; init; } = [];
 
+	/// <summary>How long the readings, resets and triggers are kept; two years by default, never less than 30 days.</summary>
+	public int HistoryRetentionDays { get; init; } = 730;
+
 	/// <summary>Every provider but the disabled ones.</summary>
 	public IEnumerable<Provider> Providers => Enum.GetValues<Provider>().Except(DisabledProviders);
 }

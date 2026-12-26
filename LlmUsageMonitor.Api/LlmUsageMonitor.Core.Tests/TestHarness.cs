@@ -111,11 +111,12 @@ internal sealed class InMemorySnapshots : IUsageSnapshotRepository
 		return Task.CompletedTask;
 	}
 
-	public TimeSpan? LastBucket { get; private set; }
+	public (TimeSpan Bucket, bool Peaks)? LastRead { get; private set; }
 
-	public Task<IReadOnlyList<UsageSeries>> GetHistory(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, TimeSpan bucket, CancellationToken cancellationToken)
+	public Task<IReadOnlyList<UsageSeries>> GetHistory(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, TimeSpan bucket, bool peaks,
+		CancellationToken cancellationToken)
 	{
-		LastBucket = bucket;
+		LastRead = (bucket, peaks);
 		return Task.FromResult<IReadOnlyList<UsageSeries>>([]);
 	}
 }

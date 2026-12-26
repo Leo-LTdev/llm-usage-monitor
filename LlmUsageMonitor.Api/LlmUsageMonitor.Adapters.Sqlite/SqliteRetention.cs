@@ -1,29 +1,31 @@
+using LlmUsageMonitor.Abstractions.Configurations;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace LlmUsageMonitor.Adapters.Sqlite;
 
 /// <summary>
-///     Applies the retention on start, then once a day: snapshots 30 days, resets and runs 90 days.
+///     Applies the retention on start, then once a day: <see cref="AppConfig.HistoryRetentionDays" />.
 /// </summary>
-internal sealed class SqliteRetention(SqliteDatabase database, TimeProvider time, ILogger<SqliteRetention> logger) : BackgroundService
+internal sealed class SqliteRetention(SqliteDatabase database, IOptions<AppConfig> config, TimeProvider time, ILogger<SqliteRetention> logger) : BackgroundService
 {
-	public static readonly TimeSpan SnapshotRetention = TimeSpan.FromDays(30);
-	public static readonly TimeSpan JournalRetention = TimeSpan.FromDays(90);
+	/// <summary>A mistyped setting must not erase the history.</summary>
+	public const int MinRetentionDays = 30;
 
 	private static readonly TimeSpan Interval = TimeSpan.FromDays(1);
 
 	public async Task Purge(CancellationToken cancellationToken)
 	{
-		var now = time.GetUtcNow();
+		var limit = time.GetUtcNow() - TimeSpan.FromDays(Math.Max(MinRetentionDays, config.Value.HistoryRetentionDays));
 		// A run without end keeps its idempotency key until it is resolved, even after a long outage.
 		var deleted = await database.Execute(
 			"""
-			DELETE FROM usage_snapshots WHERE fetched_at < $snapshots;
-			DELETE FROM resets WHERE detected_at < $journals;
-			DELETE FROM trigger_runs WHERE started_at < $journals;
-			DELETE FROM reset_credit_runs WHERE ended_at < $journals;
-			""", cancellationToken, ("$snapshots", now - SnapshotRetention), ("$journals", now - JournalRetention));
+			DELETE FROM usage_snapshots WHERE fetched_at < $limit;
+			DELETE FROM resets WHERE detected_at < $limit;
+			DELETE FROM trigger_runs WHERE started_at < $limit;
+			DELETE FROM reset_credit_runs WHERE ended_at < $limit;
+			""", cancellationToken, ("$limit", limit));
 		logger.LogInformation("{Count} expired rows purged", deleted);
 	}
 

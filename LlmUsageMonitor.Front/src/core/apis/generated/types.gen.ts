@@ -272,6 +272,7 @@ export type TriggerStatus = 'running' | 'succeeded' | 'failed';
 export type UsageHistory = {
     from: string;
     to: string;
+    peaks: boolean;
     series: Array<UsageSeries>;
     triggerRuns: Array<TriggerRun>;
 };
@@ -326,6 +327,8 @@ export type GetHistoryData = {
         provider?: 'claude' | 'codex' | 'copilot' | 'gemini';
         windowId?: string;
         range?: string;
+        from?: string;
+        to?: string;
     };
     url: '/api/history';
 };

@@ -182,16 +182,17 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 		}
 	}
 
-	[Fact]
-	public async Task History_accepts_24h_and_7d_only()
+	[Theory]
+	[InlineData("24h")]
+	[InlineData("7d")]
+	[InlineData("30d")]
+	[InlineData("90d")]
+	[InlineData("1y")]
+	public async Task History_accepts_every_range_of_the_site(string range)
 	{
 		using var client = factory.CreateAdminClient();
 
-		var day = await client.GetAsync("/api/history?range=24h", Token);
-		var invalid = await client.GetAsync("/api/history?range=1y", Token);
-
-		day.StatusCode.ShouldBe(HttpStatusCode.OK);
-		invalid.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+		(await client.GetAsync($"/api/history?range={range}", Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
 	private static async Task<JsonElement> GetJson(HttpClient client, string url)

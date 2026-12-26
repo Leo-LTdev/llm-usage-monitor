@@ -1,4 +1,4 @@
-import { Box, Chip, CircularProgress, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material";
+import { Box, Chip, CircularProgress, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material";
 import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -6,12 +6,31 @@ import { useMemo, useState } from "react";
 import { getHistoryOptions } from "@/core/apis/generated/@tanstack/react-query.gen";
 import type { UsageHistory } from "@/core/apis/generated/types.gen";
 import { providerColor, providerLabel, windowColor, windowLabel } from "@/core/dashboard";
-import { fmtDayLabel, fmtHour, fmtPercent } from "@/core/format";
+import { fmtDate, fmtDayLabel, fmtHour, fmtPercent } from "@/core/format";
 import { QueryError } from "@components/QueryError";
 import { useNow } from "@hooks/useNow";
 import { visuallyHidden } from "@/view/theme";
 
-type Range = "24h" | "7d";
+type Range = "24h" | "7d" | "30d" | "90d" | "1y";
+type Period = Range | "custom";
+
+const periodLabel: Record<Period, string> = { "24h": "24 h", "7d": "7 d", "30d": "30 d", "90d": "90 d", "1y": "1 y", custom: "Custom" };
+const dayMs = 86_400_000;
+
+/** The value of a date field, in the time zone of the browser. */
+const toDateInput = (time: number) => {
+	const date = new Date(time);
+	return new Date(time - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
+
+/** The period between two date fields, both days included; null when a date is missing or the dates are reversed. */
+export function customPeriod(from: string, to: string): { from: string; to: string } | null {
+	const start = new Date(`${from}T00:00`);
+	const end = new Date(`${to}T00:00`);
+	if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return null;
+	end.setDate(end.getDate() + 1);
+	return { from: start.toISOString(), to: end.toISOString() };
+}
 
 const yAxis = [{ min: 0, max: 100, valueFormatter: (value: number) => `${value}%` }];
 
@@ -41,50 +60,82 @@ export function toChart(history: UsageHistory, durations: Record<string, number 
 	return { times: times.map((time) => new Date(time)), series };
 }
 
-/** Usage history over 24 h or 7 days. Its own clock ticks every minute: the chart is never redrawn for a countdown. */
-/** Text alternative of the chart: per series, the remaining share at the end of the period and its lowest point. */
-export function describeChart(series: Series[]): string[] {
+/** Text alternative of the chart: per series, its lowest point and, unless the points are peaks, the remaining share at the end of the period. */
+export function describeChart(series: Series[], peaks = false): string[] {
 	return series.map((item) => {
 		const values = item.data.filter((value): value is number => value !== null);
 		if (values.length === 0) return `${item.label}: no reading over the period.`;
+		if (peaks) return `${item.label}: lowest ${fmtPercent(Math.min(...values))} remaining over the period.`;
 		return `${item.label}: ${fmtPercent(values.at(-1)!)} remaining at the end of the period, lowest ${fmtPercent(Math.min(...values))}.`;
 	});
 }
 
+/** Usage history over a chosen period. Its own clock ticks every minute: the chart is never redrawn for a countdown. */
 export const HistoryCard = ({ durations }: { durations: Record<string, number | null> }) => {
 	const theme = useTheme();
 	const now = useNow(60_000);
-	const [range, setRange] = useState<Range>("24h");
+	const [period, setPeriod] = useState<Period>("24h");
+	const [customDates, setCustomDates] = useState(() => ({ from: toDateInput(Date.now() - 30 * dayMs), to: toDateInput(Date.now()) }));
+	const custom = period === "custom" ? customPeriod(customDates.from, customDates.to) : null;
+	const invalidDates = period === "custom" && !custom;
 	const [hidden, setHidden] = useState<string[]>([]);
-	// The previous range stays shown, dimmed, while the new one loads.
-	const history = useQuery({ ...getHistoryOptions({ query: { range } }), refetchInterval: 60_000, placeholderData: keepPreviousData });
+	// The previous period stays shown, dimmed, while the new one loads. A long one barely moves and reads many rows.
+	const history = useQuery({
+		...getHistoryOptions({ query: period === "custom" ? (custom ?? {}) : { range: period } }),
+		enabled: !invalidDates,
+		refetchInterval: period === "24h" || period === "7d" ? 60_000 : 300_000,
+		placeholderData: keepPreviousData,
+	});
 	const { data, isPending } = history;
 	const chart = useMemo(() => (data ? toChart(data, durations) : null), [data, durations]);
 	const shown = useMemo(() => (chart?.series ?? []).filter((item) => !hidden.includes(item.key)), [chart, hidden]);
 	const series = useMemo(() => shown.map((item) => ({ id: item.key, label: item.label, data: item.data, color: item.color, showMark: false, connectNulls: false })), [shown]);
+	const span = data ? Date.parse(data.to) - Date.parse(data.from) : 0;
+	const firstReading = chart?.times[0]?.getTime();
+	const startsLate = data !== undefined && firstReading !== undefined && firstReading - Date.parse(data.from) > dayMs;
 	const xAxis = useMemo(
 		() => [
 			{
 				scaleType: "time" as const,
 				data: chart?.times ?? [],
-				valueFormatter: (date: Date) => (range === "24h" ? fmtHour(date) : `${fmtDayLabel(date, now)} ${fmtHour(date)}`),
+				valueFormatter: (date: Date) => (span <= dayMs ? fmtHour(date) : span <= 7 * dayMs ? `${fmtDayLabel(date, now)} ${fmtHour(date)}` : fmtDate(date)),
 			},
 		],
-		[chart, range, now]
+		[chart, span, now]
 	);
 	const toggle = (key: string) => setHidden((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
 
 	return (
 		<Paper component="section" aria-label="History" variant="outlined" sx={{ p: 2, height: "100%", opacity: history.isPlaceholderData ? 0.7 : 1 }}>
-			<Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+			<Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
 				<Typography variant="h6" component="h2" sx={{ fontWeight: 700 }}>
 					History · % remaining
 				</Typography>
-				<ToggleButtonGroup size="small" exclusive value={range} onChange={(_, value: Range | null) => value && setRange(value)} aria-label="History period">
-					<ToggleButton value="24h">24 h</ToggleButton>
-					<ToggleButton value="7d">7 d</ToggleButton>
+				<ToggleButtonGroup size="small" exclusive value={period} onChange={(_, value: Period | null) => value && setPeriod(value)} aria-label="History period">
+					{(Object.keys(periodLabel) as Period[]).map((key) => (
+						<ToggleButton key={key} value={key}>
+							{periodLabel[key]}
+						</ToggleButton>
+					))}
 				</ToggleButtonGroup>
 			</Stack>
+			{period === "custom" && (
+				<Stack direction="row" useFlexGap spacing={1.5} sx={{ flexWrap: "wrap", my: 1.5 }}>
+					{(["from", "to"] as const).map((bound) => (
+						<TextField
+							key={bound}
+							type="date"
+							size="small"
+							label={bound === "from" ? "From" : "To"}
+							value={customDates[bound]}
+							onChange={(event) => setCustomDates({ ...customDates, [bound]: event.target.value })}
+							error={invalidDates}
+							helperText={invalidDates && bound === "from" ? "Pick two dates, the first one before the second." : undefined}
+							slotProps={{ inputLabel: { shrink: true } }}
+						/>
+					))}
+				</Stack>
+			)}
 			{data !== undefined && (
 				<Stack sx={{ mb: 1 }}>
 					<QueryError query={history} subject="the history" />
@@ -115,12 +166,13 @@ export const HistoryCard = ({ durations }: { durations: Record<string, number | 
 						))}
 					</Stack>
 					<Box component="ul" aria-label="Chart summary" sx={visuallyHidden}>
-						{describeChart(shown).map((line) => (
+						{describeChart(shown, data.peaks).map((line) => (
 							<li key={line}>{line}</li>
 						))}
 					</Box>
 					<LineChart height={280} skipAnimation hideLegend grid={{ horizontal: true }} xAxis={xAxis} yAxis={yAxis} series={series}>
-						{data.triggerRuns.map((run) => (
+						{/* Four triggers a day would cover a long period. */}
+						{(data.peaks ? [] : data.triggerRuns).map((run) => (
 							<ChartsReferenceLine
 								key={run.id}
 								x={new Date(run.startedAt)}
@@ -132,7 +184,10 @@ export const HistoryCard = ({ durations }: { durations: Record<string, number | 
 						))}
 					</LineChart>
 					<Typography variant="caption" sx={{ color: "text.secondary" }}>
-						The last known value is carried over between readings. Vertical lines: triggers (dashed: manual, red: failed).
+						{data.peaks
+							? "Each point is the moment of highest use of its period (2 h to 1 day)."
+							: "The last known value is carried over between readings. Vertical lines: triggers (dashed: manual, red: failed)."}
+						{startsLate && ` First reading: ${fmtDate(firstReading)}.`}
 					</Typography>
 				</>
 			)}

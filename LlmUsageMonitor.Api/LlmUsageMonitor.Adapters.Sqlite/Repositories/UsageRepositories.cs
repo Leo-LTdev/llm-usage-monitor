@@ -22,27 +22,27 @@ internal sealed class UsageSnapshotRepository(SqliteDatabase database) : IUsageS
 	}
 
 	/// <summary>
-	///     Aggregated by SQLite: one point per window and bucket, the last reading of the bucket, so a long range never loads
-	///     every reading.
+	///     Aggregated by SQLite: one point per window and bucket, the last or the highest reading of the bucket, so a long
+	///     range never loads every reading.
 	/// </summary>
-	public async Task<IReadOnlyList<UsageSeries>> GetHistory(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, TimeSpan bucket,
+	public async Task<IReadOnlyList<UsageSeries>> GetHistory(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, TimeSpan bucket, bool peaks,
 		CancellationToken cancellationToken)
 	{
 		var bucketMs = Math.Max(1, (int)bucket.TotalMinutes) * 60_000L;
 		// With MAX, SQLite takes the other columns from the row of the maximum.
 		var points = await database.Query(
 			"""
-			SELECT provider, window_id, MAX(fetched_at) AS last_fetched_at, used_percent, resets_at
+			SELECT provider, window_id, fetched_at, used_percent, resets_at, MAX(CASE WHEN $peaks THEN used_percent ELSE fetched_at END)
 			FROM usage_snapshots
 			WHERE fetched_at BETWEEN $from AND $to
 				AND ($provider IS NULL OR provider = $provider)
 				AND ($windowId IS NULL OR window_id = $windowId)
 			GROUP BY provider, window_id, fetched_at / $bucket
-			ORDER BY last_fetched_at
+			ORDER BY fetched_at
 			""",
 			row => (Provider: row.Constant<Provider>("provider"), WindowId: row.Text("window_id"),
-				Point: new UsagePoint(row.Instant("last_fetched_at"), row.Real("used_percent"), row.InstantOrNull("resets_at"))),
-			cancellationToken, ("$provider", provider), ("$windowId", windowId), ("$from", from), ("$to", to), ("$bucket", bucketMs));
+				Point: new UsagePoint(row.Instant("fetched_at"), row.Real("used_percent"), row.InstantOrNull("resets_at"))),
+			cancellationToken, ("$provider", provider), ("$windowId", windowId), ("$from", from), ("$to", to), ("$bucket", bucketMs), ("$peaks", peaks));
 
 		return points
 			.GroupBy(point => (point.Provider, point.WindowId))

@@ -74,18 +74,34 @@ public sealed class DashboardService(
 
 public sealed class HistoryService(IUsageSnapshotRepository snapshots, ITriggerRunRepository runs, TimeProvider time) : IHistoryService
 {
-	/// <summary>The chart resolution: 5 minutes up to a day (288 points), an hour beyond (168 points for a week).</summary>
+	/// <summary>The chart resolution, at most about 370 points per window up to a year: 5 minutes for a day, a day for a year.</summary>
 	public static TimeSpan BucketFor(TimeSpan range)
 	{
-		return range <= TimeSpan.FromDays(1) ? TimeSpan.FromMinutes(5) : TimeSpan.FromHours(1);
+		return range.TotalDays switch
+		{
+			<= 1 => TimeSpan.FromMinutes(5),
+			<= 7 => TimeSpan.FromHours(1),
+			<= 31 => TimeSpan.FromHours(2),
+			<= 92 => TimeSpan.FromHours(6),
+			_ => TimeSpan.FromDays(1)
+		};
 	}
 
-	public async Task<UsageHistory> Get(Provider? provider, string? windowId, TimeSpan range, CancellationToken cancellationToken)
+	public Task<UsageHistory> Get(Provider? provider, string? windowId, TimeSpan range, CancellationToken cancellationToken)
 	{
-		var to = time.GetUtcNow();
-		var from = to - range;
-		var series = await snapshots.GetHistory(provider, windowId, from, to, BucketFor(range), cancellationToken);
+		var now = time.GetUtcNow();
+		return Get(provider, windowId, now - range, now, cancellationToken);
+	}
+
+	public async Task<UsageHistory> Get(Provider? provider, string? windowId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+	{
+		var now = time.GetUtcNow();
+		if (to > now) to = now;
+		var bucket = BucketFor(to - from);
+		// The last reading of a longer bucket would often miss a 5-hour window, used and reset in between.
+		var peaks = bucket > TimeSpan.FromHours(1);
+		var series = await snapshots.GetHistory(provider, windowId, from, to, bucket, peaks, cancellationToken);
 		var triggerRuns = await runs.GetBetween(provider, from, to, cancellationToken);
-		return new(from, to, series, triggerRuns);
+		return new(from, to, peaks, series, triggerRuns);
 	}
 }

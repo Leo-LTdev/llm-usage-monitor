@@ -9,7 +9,11 @@ export const locale = "en-GB";
 
 const hourFormat = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
 const dayFormat = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short" });
+const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
 const pad = (value: number) => String(value).padStart(2, "0");
+
+/** 27 Dec 2026 */
+export const fmtDate = (value: When) => dateFormat.format(toMs(value));
 
 export const fmtHour = (value: When) => hourFormat.format(toMs(value));
 

@@ -72,7 +72,7 @@ export const gemini: ProviderDashboard = {
 
 export const dashboard: DashboardSnapshot = { providers: [claude, codex], recentTriggerRuns: [], serviceUser: "llm-monitor" };
 
-export const emptyHistory: UsageHistory = { from: iso(-24 * hour), to: iso(0), series: [], triggerRuns: [] };
+export const emptyHistory: UsageHistory = { from: iso(-24 * hour), to: iso(0), peaks: false, series: [], triggerRuns: [] };
 
 /** Claude whose last reading failed after the last success: the values are stale. */
 export const degradedClaude: ProviderDashboard = {
@@ -101,6 +101,7 @@ export const run = (overrides: Partial<TriggerRun> = {}): TriggerRun => ({
 export const history24h: UsageHistory = {
 	from: iso(-24 * hour),
 	to: iso(0),
+	peaks: false,
 	series: [
 		{
 			provider: "claude",
