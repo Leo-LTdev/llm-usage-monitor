@@ -16,7 +16,7 @@ target "_artifact" {
   args       = { VERSION = VERSION }
 }
 
-# The LXC.
+# An x64 server.
 target "artifact" {
   inherits  = ["_artifact"]
   platforms = ["linux/amd64"]

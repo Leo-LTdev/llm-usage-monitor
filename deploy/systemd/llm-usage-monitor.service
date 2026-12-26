@@ -2,7 +2,7 @@
 Description=LLM Usage Monitor
 After=network-online.target
 Wants=network-online.target
-# A crash loop makes the unit fail (5 starts within 10 min) instead of restarting forever: /health then fails in Uptime Kuma.
+# A crash loop makes the unit fail (5 starts within 10 min) instead of restarting forever: /health then stops answering.
 StartLimitIntervalSec=600
 StartLimitBurst=5
 
@@ -13,8 +13,8 @@ Group=llm-monitor
 WorkingDirectory=/opt/llm-usage-monitor
 ExecStart=/opt/llm-usage-monitor/LlmUsageMonitor.WebApi
 Environment=ASPNETCORE_ENVIRONMENT=Production
-# Default binding; "Urls" in the settings file overrides it (address seen by HAProxy + loopback, see deploy/README.md).
-Environment=ASPNETCORE_URLS=http://0.0.0.0:5000
+# This machine only: Tailscale Serve is the way in, and the application refuses the other machines anyway.
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
 Environment=LLM_USAGE_MONITOR_SETTINGS=/etc/llm-usage-monitor/appsettings.Production.json
 # The claude and codex CLIs are installed and signed in under the service account.
 Environment=PATH=/var/lib/llm-monitor/.local/bin:/usr/local/bin:/usr/bin:/bin
@@ -22,14 +22,14 @@ Restart=on-failure
 RestartSec=10
 # The CLI processes are stopped with the service (same control group).
 TimeoutStopSec=30
-# The LXC has 1 GiB; the API and a running CLI peak around 650 MB.
+# The API and a running CLI peak around 650 MB.
 MemoryMax=900M
 
 # Sandboxing. The claude and codex CLIs run as child processes under the same restrictions: they need the network, their
 # writable home and a JIT (claude is a Bun executable, the API is .NET), hence no MemoryDenyWriteExecute.
 NoNewPrivileges=true
 ProtectSystem=strict
-# The home holds the CLI credentials (refreshed in place) and the self-updating CLI binaries.
+# The home holds the database, the CLI credentials (refreshed in place) and the self-updating CLI binaries.
 ReadWritePaths=/var/lib/llm-monitor
 ProtectHome=true
 PrivateTmp=true

@@ -2,7 +2,7 @@
 .SYNOPSIS
 	Installs the application on the host and restarts the service: the executable of a GitHub release (-Version), or one
 	built in Docker on this machine from the checkout (default).
-	-Platform: x64 for the LXC, arm64 for the Raspberry Pi 4 (-Target required). Steps in scripts/.
+	-Platform: x64 for an x64 server, arm64 for the Raspberry Pi 4 (-Target required). Steps in scripts/.
 .EXAMPLE
 	./deploy/deploy.ps1 -Version 1.2.0
 	./deploy/deploy.ps1

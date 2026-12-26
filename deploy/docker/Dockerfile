@@ -1,5 +1,5 @@
 # Builds the deployable artifact (on the dev machine or in the release workflow): one self-contained executable embedding the
-# SPA and the default settings, for the target platform (linux/amd64: the LXC, linux/arm64: the Raspberry Pi 4).
+# SPA and the default settings, for the target platform (linux/amd64: an x64 server, linux/arm64: the Raspberry Pi 4).
 # Driven by docker-bake.hcl: docker buildx bake [artifact|artifact-arm64]. Both stages run on the build platform: the API
 # is cross-published, nothing runs under emulation.
 

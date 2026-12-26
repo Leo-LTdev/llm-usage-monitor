@@ -23,7 +23,7 @@ Import-Module (Join-Path $PSScriptRoot "Remote.psm1") -Force
 if (-not (Test-Path $Executable -PathType Leaf)) { throw "No executable at ${Executable}: build or download it first." }
 if (-not (Test-Path $Unit -PathType Leaf)) { throw "No systemd unit at $Unit." }
 
-# The settings file holds the Mongo password: it is uploaded on demand, and never committed.
+# The settings file names the allowed account: it is uploaded on demand, and never committed.
 Invoke-Remote $Target "test -s $SettingsFile" "Missing or empty $SettingsFile on ${Target}: deploy once with -UploadSettings, see deploy/README.md."
 
 # root installs what is uploaded: it transits through a directory only root can write. A fixed name in /tmp could be created
