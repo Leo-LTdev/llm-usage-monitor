@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\LlmUsageMonitor.Abstractions\LlmUsageMonitor.Abstractions.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.AspNetCore.DataProtection" Version="11.0.1"/>
+        <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1"/>
+        <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="11.0.1"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="LlmUsageMonitor.Adapters.Tests"/>
+    </ItemGroup>
+
+</Project>

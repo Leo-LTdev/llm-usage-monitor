@@ -21,7 +21,7 @@ public sealed class LiteLlmPriceTests
 	}
 }
 
-public sealed class TokenUsageRepositoryTests(MongoFixture mongo) : IClassFixture<MongoFixture>
+public sealed class TokenUsageRepositoryTests(SqliteFixture sqlite) : IClassFixture<SqliteFixture>
 {
 	private static readonly DateTimeOffset Hour = new(2026, 9, 25, 12, 0, 0, TimeSpan.Zero);
 
@@ -30,7 +30,7 @@ public sealed class TokenUsageRepositoryTests(MongoFixture mongo) : IClassFixtur
 	[Fact]
 	public async Task A_bucket_is_replaced_by_its_key_and_read_back_by_period_and_workstation()
 	{
-		await using var services = await mongo.CreateServices();
+		await using var services = await sqlite.CreateServices();
 		var usage = services.GetRequiredService<ITokenUsageRepository>();
 
 		await usage.Upsert([
@@ -54,7 +54,7 @@ public sealed class TokenUsageRepositoryTests(MongoFixture mongo) : IClassFixtur
 	[Fact]
 	public async Task A_billed_cost_keeps_its_split_by_token_type()
 	{
-		await using var services = await mongo.CreateServices();
+		await using var services = await sqlite.CreateServices();
 		var usage = services.GetRequiredService<ITokenUsageRepository>();
 		var bucket = new TokenUsageBucket("pc-1", Provider.Copilot, "gemini-4-neon", Hour, new(1, 2, 3, 4), new(2, 2.85, new(0.3, 0.15, 0.05, 1.5)));
 
@@ -66,7 +66,7 @@ public sealed class TokenUsageRepositoryTests(MongoFixture mongo) : IClassFixtur
 	[Fact]
 	public async Task Machines_and_prices_are_upserted_by_id()
 	{
-		await using var services = await mongo.CreateServices();
+		await using var services = await sqlite.CreateServices();
 		var machines = services.GetRequiredService<IUsageMachineRepository>();
 		var prices = services.GetRequiredService<IModelPriceRepository>();
 
