@@ -21,7 +21,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddProductionHosting();
 
 // Serilog on the console (levels from the "Serilog" section; no timestamp: journald and the Aspire dashboard date each
-// line). Traces, metrics and logs go over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set (Aspire, appsettings on the LXC).
+// line). Traces, metrics and logs go over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set (Aspire, appsettings on the server).
 builder.AddElyspioTelemetry(options => options.Tracing = tracing => tracing.AddHangfireInstrumentation());
 
 builder.AddModule<CoreModule>();

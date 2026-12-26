@@ -10,6 +10,8 @@
         <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
         <!-- The default settings, and the SPA of a release build, ship inside the executable (ProductionHosting). -->
         <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+        <!-- The executable is deployed alone: the SQLite library goes inside it too (extracted under ~/.net on the first start). -->
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     </PropertyGroup>
 
     <ItemGroup>
