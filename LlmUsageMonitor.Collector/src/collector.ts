@@ -53,8 +53,6 @@ const silentLogger: CollectorLogger = { debug() {}, info() {}, warn() {}, error(
 export type LlmUsageCollectorOptions = {
 	/** Who runs this collector (`elytools`, `cli`): written in the lock and the status. */
 	holder: string;
-	/** Bearer token of an account with the `llm-usage-monitor:admin` role, asked before each request. */
-	getAccessToken: () => Promise<string>;
 	getSettings: () => CollectorSettings | Promise<CollectorSettings>;
 	/** @default defaultDataDir() */
 	dataDir?: string;
@@ -230,10 +228,9 @@ export class LlmUsageCollector {
 		// An empty upload still records the workstation and its last contact.
 		for (let index = 0; index === 0 || index < keys.length; index += MAX_BUCKETS) {
 			const batch = keys.slice(index, index + MAX_BUCKETS);
-			const token = await this.options.getAccessToken();
 			const response = await secureFetch(`${baseUrl}/api/token-usage`, {
 				method: "POST",
-				headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
 					machineId,
 					machineName: machineName.trim() || os.hostname(),
@@ -247,7 +244,8 @@ export class LlmUsageCollector {
 
 			if (!response.ok) {
 				const body = await response.text();
-				const hint = response.status === 401 || response.status === 403 ? " (sign in again, the account needs the llm-usage-monitor:admin role)" : "";
+				const hint =
+					response.status === 401 || response.status === 403 ? " (this workstation must be signed in to Tailscale with the account of the monitor, without a tag)" : "";
 				throw new Error(`Upload refused (${response.status})${hint}: ${body.slice(0, 250)}`);
 			}
 

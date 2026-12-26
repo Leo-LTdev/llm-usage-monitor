@@ -1,12 +1,12 @@
 {
 	"name": "@elyspio/llm-usage-collector",
-	"version": "0.6.0",
+	"version": "0.7.0",
 	"description": "Uploads the hourly Claude Code, Codex and Copilot token usage of a workstation to LLM Usage Monitor.",
 	"license": "MIT",
 	"author": "jona.guich69@gmail.com",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/Elyspio/llm-usage-monitor.git",
+		"url": "git+https://github.com/Leo-LTdev/llm-usage-monitor.git",
 		"directory": "LlmUsageMonitor.Collector"
 	},
 	"bin": {

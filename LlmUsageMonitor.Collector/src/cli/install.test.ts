@@ -112,7 +112,7 @@ describe("updates", () => {
 			return Response.json(release("collector-v0.3.0-rc.1", { prerelease: true }));
 		});
 
-		expect(requested).toEqual(["https://api.github.com/repos/Elyspio/llm-usage-monitor/releases/tags/collector-v0.3.0-rc.1"]);
+		expect(requested).toEqual(["https://api.github.com/repos/Leo-LTdev/llm-usage-monitor/releases/tags/collector-v0.3.0-rc.1"]);
 		expect(found?.version).toBe("0.3.0-rc.1");
 	});
 
@@ -233,7 +233,7 @@ describe("installRelease", () => {
 	});
 
 	it("accepts the release workflow of the tag only", () => {
-		const workflow = "https://github.com/Elyspio/llm-usage-monitor/.github/workflows/release.yml@refs/tags/";
+		const workflow = "https://github.com/Leo-LTdev/llm-usage-monitor/.github/workflows/release.yml@refs/tags/";
 		const pattern = new RegExp(identityPattern("collector-v0.3.0"));
 
 		expect(pattern.test(`${workflow}collector-v0.3.0`)).toBe(true);

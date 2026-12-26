@@ -75,7 +75,6 @@ const collector = (holder = "cli") =>
 			{ kind: "claude", root: path.join(root, "claude") },
 			{ kind: "copilot", root: path.join(root, "copilot") },
 		],
-		getAccessToken: async () => "token-1",
 		getSettings: () => ({ apiBaseUrl: baseUrl, machineName: "workstation" }),
 		now: () => now,
 	});
@@ -89,7 +88,7 @@ describe("collector", () => {
 		expect(await collector().sync()).toEqual({ outcome: "uploaded" });
 
 		expect(uploads).toHaveLength(1);
-		expect(uploads[0].authorization).toBe("Bearer token-1");
+		expect(uploads[0].authorization).toBeUndefined();
 		expect(uploads[0].body.machineName).toBe("workstation");
 		expect(uploads[0].body.buckets).toEqual([
 			{ provider: "claude", model: "claude-opus-5", hour: "2026-10-01T10:00:00.000Z", tokens: { input: 10, cacheRead: 0, cacheWrite: 0, output: 5 } },

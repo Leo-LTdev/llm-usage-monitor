@@ -2,20 +2,16 @@ import path from "node:path";
 import { readJson, writeJsonAtomic } from "../files";
 import { isSecureUrl } from "../secure-fetch";
 
-export const CONFIG_KEYS = ["apiBaseUrl", "machineName", "issuer", "clientId"] as const;
+export const CONFIG_KEYS = ["apiBaseUrl", "machineName"] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 export type CliConfig = Record<ConfigKey, string>;
 
-/** Built into the executable: a workstation of mine only needs `llm-usage login`. */
 export const DEFAULT_CONFIG: CliConfig = {
-	apiBaseUrl: "https://monitor.llm.elyspio.fr",
+	/** Empty until it is set: the Tailscale address of the monitor, never written in this public repository. */
+	apiBaseUrl: "",
 	/** Empty: the hostname. */
 	machineName: "",
-	issuer: "https://auth.elyspio.fr/realms/internal",
-	clientId: "i-llm-usage-collector",
 };
-
-const URL_KEYS = new Set<ConfigKey>(["apiBaseUrl", "issuer"]);
 
 const configFile = (dataDir: string) => path.join(dataDir, "config.json");
 
@@ -30,7 +26,7 @@ export async function loadConfig(dataDir: string): Promise<{ config: CliConfig; 
 
 /** Sets a value, or removes the override when `value` is undefined. */
 export async function setConfigValue(dataDir: string, key: ConfigKey, value: string | undefined): Promise<void> {
-	if (value !== undefined && URL_KEYS.has(key) && !isSecureUrl(value)) throw new Error(`${key} must be an https URL (http: this machine only)`);
+	if (value !== undefined && key === "apiBaseUrl" && !isSecureUrl(value)) throw new Error(`${key} must be an https URL (http: this machine only)`);
 	const { overrides } = await loadConfig(dataDir);
 	if (value === undefined) delete overrides[key];
 	else overrides[key] = value.trim();

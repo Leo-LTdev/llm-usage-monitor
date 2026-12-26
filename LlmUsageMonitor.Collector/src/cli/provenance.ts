@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Bundle } from "sigstore";
 
-const WORKFLOW = "https://github.com/Elyspio/llm-usage-monitor/.github/workflows/release.yml";
+const WORKFLOW = "https://github.com/Leo-LTdev/llm-usage-monitor/.github/workflows/release.yml";
 const ISSUER = "https://token.actions.githubusercontent.com";
 const PAYLOAD_TYPE = "application/vnd.in-toto+json";
 

@@ -29,7 +29,7 @@ export type CollectorLogger = {
 
 /** Read before each upload, so a change of the settings applies to the next run. */
 export type CollectorSettings = {
-	/** Origin of LLM Usage Monitor, e.g. https://monitor.llm.elyspio.fr */
+	/** Origin of LLM Usage Monitor, e.g. https://<machine>.<tailnet>.ts.net */
 	apiBaseUrl: string;
 	/** Label of the workstation in the monitor; the hostname when empty. */
 	machineName: string;

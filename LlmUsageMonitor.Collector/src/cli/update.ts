@@ -4,7 +4,7 @@ import path from "node:path";
 import { run, type RunResult } from "./process";
 import { verifyProvenance, type VerifySignature } from "./provenance";
 
-const RELEASES_API = "https://api.github.com/repos/Elyspio/llm-usage-monitor/releases";
+const RELEASES_API = "https://api.github.com/repos/Leo-LTdev/llm-usage-monitor/releases";
 const RELEASES_URL = `${RELEASES_API}?per_page=100`;
 const CHECKSUMS_ASSET = "SHA256SUMS";
 const ATTESTATION_ASSET = "attestation.sigstore.json";

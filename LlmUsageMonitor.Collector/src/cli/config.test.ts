@@ -27,9 +27,8 @@ describe("config", () => {
 		expect(await loadConfig(dataDir)).toEqual({ config: DEFAULT_CONFIG, overrides: {} });
 	});
 
-	it.each(["monitor.local", "http://monitor.local", "http://localhost.monitor.local", "ftp://localhost"])("refuses to send the tokens to %s", async (url) => {
+	it.each(["monitor.local", "http://monitor.local", "http://localhost.monitor.local", "ftp://localhost"])("refuses to send the usage to %s", async (url) => {
 		await expect(setConfigValue(dataDir, "apiBaseUrl", url)).rejects.toThrow("apiBaseUrl must be an https URL");
-		await expect(setConfigValue(dataDir, "issuer", url)).rejects.toThrow("issuer must be an https URL");
 	});
 
 	it.each(["https://monitor.local", "http://localhost:5000", "http://127.0.0.1:5000", "http://[::1]:5000"])("accepts %s", async (url) => {
@@ -37,9 +36,9 @@ describe("config", () => {
 		expect((await loadConfig(dataDir)).config.apiBaseUrl).toBe(url);
 	});
 
-	it("ignores unknown keys of the file", async () => {
-		await fs.promises.writeFile(path.join(dataDir, "config.json"), JSON.stringify({ issuer: "https://idp/realms/x", other: "x" }));
+	it("ignores the unknown keys of the file, such as the ones of an earlier version", async () => {
+		await fs.promises.writeFile(path.join(dataDir, "config.json"), JSON.stringify({ apiBaseUrl: "https://monitor.local", issuer: "https://idp/realms/x" }));
 
-		expect((await loadConfig(dataDir)).overrides).toEqual({ issuer: "https://idp/realms/x" });
+		expect((await loadConfig(dataDir)).overrides).toEqual({ apiBaseUrl: "https://monitor.local" });
 	});
 });

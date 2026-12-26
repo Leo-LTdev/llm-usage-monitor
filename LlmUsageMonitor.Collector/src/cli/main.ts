@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -8,7 +7,6 @@ import { LlmUsageCollector } from "../collector";
 import { readLockOwner } from "../lock";
 import { migrateLegacyData } from "../migration";
 import { defaultDataDir, env } from "../paths";
-import { DeviceAuth, type DevicePrompt } from "./auth";
 import { CONFIG_KEYS, isConfigKey, loadConfig, setConfigValue } from "./config";
 import { cleanupPreviousExecutable, install, readInstallRecord, uninstall, writeInstallRecord } from "./install";
 import { FileLogger } from "./log";
@@ -22,8 +20,6 @@ const HELP = `llm-usage ${VERSION}: uploads the Claude Code and Codex token usag
 
 Usage: llm-usage <command>
 
-  login                      Sign in once with a code (device flow); works over SSH
-  logout                     Revoke and forget the session
   sync                       Read the new session log lines and upload the usage (what the schedule runs)
   status                     Workstation, session, last run, installation
   config                     Show the settings
@@ -50,16 +46,8 @@ async function main(argv: string[]): Promise<number> {
 	await cleanupPreviousExecutable();
 	const logger = new FileLogger(path.join(dataDir, "logs", "collector.log"), { echo: interactive });
 	const { config } = await loadConfig(dataDir);
-	const auth = new DeviceAuth({ dataDir, issuer: config.issuer, clientId: config.clientId });
 
 	switch (command) {
-		case "login": {
-			await auth.login(showPrompt);
-			logger.info("Signed in", { issuer: config.issuer });
-			return print(`Signed in. The usage will be uploaded to ${config.apiBaseUrl}.`);
-		}
-		case "logout":
-			return print((await auth.logout()) ? "Signed out." : "Not signed in.");
 		case "sync": {
 			// A custom data folder (tests, second profile) never takes the data of the Elytools of the workstation.
 			const legacy = dataDir === defaultDataDir() ? await migrateLegacyData(dataDir) : null;
@@ -68,7 +56,6 @@ async function main(argv: string[]): Promise<number> {
 				holder: "cli",
 				dataDir,
 				logger,
-				getAccessToken: () => auth.getAccessToken(),
 				getSettings: () => ({ apiBaseUrl: config.apiBaseUrl, machineName: config.machineName }),
 			});
 			const result = await collector.sync();
@@ -77,7 +64,7 @@ async function main(argv: string[]): Promise<number> {
 			return print(result.outcome === "locked" ? "Another sync of this workstation is running, skipped." : "Usage uploaded.");
 		}
 		case "status":
-			return await status(config, auth);
+			return await status(config);
 		case "config":
 			return await configCommand(rest);
 		case "install": {
@@ -85,7 +72,7 @@ async function main(argv: string[]): Promise<number> {
 			const record = await install(dataDir, VERSION);
 			logger.info("Installed", record);
 			const lines = [`Installed in ${record.path}, sync every 5 minutes (${record.scheduler}).`];
-			if (!(await auth.isSignedIn())) lines.push(`Sign in once: "${record.path}" login`);
+			if (!config.apiBaseUrl) lines.push(`Set the address of the monitor once: "${record.path}" config set apiBaseUrl <url>`);
 			if (record.scheduler === "systemd") lines.push(`On a server, keep the timer running without a session: loginctl enable-linger ${os.userInfo().username}`);
 			return print(lines.join("\n"));
 		}
@@ -100,34 +87,8 @@ async function main(argv: string[]): Promise<number> {
 	}
 }
 
-function showPrompt(prompt: DevicePrompt) {
-	const url = prompt.verificationUriComplete ?? prompt.verificationUri;
-	console.log(`Open ${prompt.verificationUri} and enter the code ${prompt.userCode}`);
-	if (prompt.verificationUriComplete) console.log(`or open ${prompt.verificationUriComplete}`);
-	console.log(`The code expires in ${Math.round(prompt.expiresIn / 60)} minutes. Waiting…`);
-	openBrowser(url);
-}
-
-/** Best effort, only with a desktop: over SSH the user opens the URL elsewhere. */
-function openBrowser(url: string) {
-	const opener =
-		process.platform === "win32"
-			? { command: "rundll32", args: ["url.dll,FileProtocolHandler", url] }
-			: process.env.DISPLAY || process.env.WAYLAND_DISPLAY
-				? { command: "xdg-open", args: [url] }
-				: null;
-	if (!opener) return;
-	try {
-		spawn(opener.command, opener.args, { detached: true, stdio: "ignore" })
-			.on("error", () => undefined)
-			.unref();
-	} catch {
-		// No browser: the URL is printed.
-	}
-}
-
-async function status(config: Awaited<ReturnType<typeof loadConfig>>["config"], auth: DeviceAuth) {
-	const collector = new LlmUsageCollector({ holder: "cli", dataDir, getAccessToken: () => auth.getAccessToken(), getSettings: () => config });
+async function status(config: Awaited<ReturnType<typeof loadConfig>>["config"]) {
+	const collector = new LlmUsageCollector({ holder: "cli", dataDir, getSettings: () => config });
 	const current = await collector.getStatus();
 	const lock = await readLockOwner(path.join(dataDir, "sync.lock"));
 	const record = await readInstallRecord(dataDir);
@@ -135,8 +96,7 @@ async function status(config: Awaited<ReturnType<typeof loadConfig>>["config"], 
 
 	const rows: [string, string][] = [
 		["Workstation", `${config.machineName || os.hostname()} (${current.machineId})`],
-		["Monitor", config.apiBaseUrl],
-		["Session", (await auth.isSignedIn()) ? `signed in (${config.issuer})` : "not signed in, run `llm-usage login`"],
+		["Monitor", config.apiBaseUrl || "not configured, run `llm-usage config set apiBaseUrl <url>`"],
 		["Last run", current.lastRunAt ? `${date(current.lastRunAt)} by ${current.lastRunBy ?? "?"}` : "never"],
 		["Last success", date(current.lastSuccessAt)],
 		["Last error", current.lastError ?? "none"],
