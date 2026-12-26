@@ -1,31 +1,22 @@
 using Hangfire;
 using Hangfire.Common;
-using Hangfire.Mongo;
-using Hangfire.Mongo.Migration.Strategies;
-using Hangfire.Mongo.Migration.Strategies.Backup;
+using Hangfire.InMemory;
 using Hangfire.States;
 using LlmUsageMonitor.Adapters.Hangfire;
 using Microsoft.Extensions.Logging.Abstractions;
-using MongoDB.Driver;
 using Shouldly;
 using Xunit;
 
 namespace LlmUsageMonitor.Adapters.Tests;
 
-public sealed class HangfireRetentionTests(MongoFixture mongo) : IClassFixture<MongoFixture>
+public sealed class HangfireRetentionTests
 {
 	private static CancellationToken Token => TestContext.Current.CancellationToken;
 
 	[Fact]
 	public async Task Failed_jobs_are_purged_after_seven_days()
 	{
-		var url = MongoUrl.Create(mongo.CreateDatabaseUrl());
-		var storage = new MongoStorage(MongoClientSettings.FromUrl(url), url.DatabaseName, new MongoStorageOptions
-		{
-			MigrationOptions = new() { MigrationStrategy = new MigrateMongoMigrationStrategy(), BackupStrategy = new NoneMongoBackupStrategy() },
-			CheckQueuedJobsStrategy = CheckQueuedJobsStrategy.TailNotificationsCollection,
-			Prefix = HangfireAdapterModule.CollectionPrefix
-		});
+		var storage = new InMemoryStorage();
 		// No global filter: the default automatic retry would turn the failure into a new schedule (the app sets 0 attempts).
 		var client = new BackgroundJobClient(storage, new JobFilterCollection());
 		var failed = client.Create(() => Console.WriteLine("failed"), new ScheduledState(TimeSpan.FromDays(1)));

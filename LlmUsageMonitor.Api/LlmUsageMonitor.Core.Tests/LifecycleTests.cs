@@ -24,7 +24,7 @@ public sealed class LifecycleTests
 		var storage = new RecordingStorage();
 		var prices = new InMemoryPrices();
 
-		await new AppInitializer(storage, harness.Settings, harness.Triggers, prices, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
+		await new AppInitializer(storage, harness.Settings, harness.Triggers, prices, harness.States, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
 
 		storage.Initialized.ShouldBeTrue();
 		var interrupted = harness.Runs.All.ShouldHaveSingleItem();
@@ -39,13 +39,35 @@ public sealed class LifecycleTests
 	}
 
 	[Fact]
+	public async Task The_jobs_lost_with_the_previous_process_are_scheduled_again_by_the_first_reading()
+	{
+		var harness = new TestHarness();
+		harness.ClaudeReader.Respond = () => [new("five_hour", 40, Start.AddHours(2), 300)];
+		await harness.Monitor.Poll(Provider.Claude, Token);
+		var before = harness.States.Stored[Provider.Claude];
+		before.PendingResetCheck.ShouldNotBeNull();
+		before.KeepAlive.ShouldNotBeNull();
+
+		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, new InMemoryPrices(), harness.States, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
+		harness.States.Stored[Provider.Claude].ShouldBe(before with { PendingResetCheck = null, KeepAlive = null });
+		await harness.Monitor.Poll(Provider.Claude, Token);
+
+		var after = harness.States.Stored[Provider.Claude];
+		after.PendingResetCheck!.RunAt.ShouldBe(before.PendingResetCheck.RunAt);
+		after.PendingResetCheck.JobId.ShouldBe(harness.Scheduler.PostResetChecks[^1].JobId);
+		after.PendingResetCheck.JobId.ShouldNotBe(before.PendingResetCheck.JobId);
+		after.KeepAlive!.RunAt.ShouldBe(before.KeepAlive.RunAt);
+		after.KeepAlive.JobId.ShouldNotBe(before.KeepAlive.JobId);
+	}
+
+	[Fact]
 	public async Task The_known_prices_wait_for_the_daily_refresh()
 	{
 		var harness = new TestHarness();
 		var prices = new InMemoryPrices();
 		await prices.Save([new("claude-sonnet-4", 3, 15, null, null)], Token);
 
-		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, prices, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
+		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, prices, harness.States, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
 
 		harness.Scheduler.EnqueuedPriceRefreshes.ShouldBe(0);
 		harness.Scheduler.PriceRefreshScheduled.ShouldBeTrue();

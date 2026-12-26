@@ -8,13 +8,14 @@ using Microsoft.Extensions.Logging;
 namespace LlmUsageMonitor.Core.Hosting;
 
 /// <summary>
-///     On start: storage, default settings, runs interrupted by the previous process, poll jobs, a first reading and the model prices.
+///     On start: storage, default settings, runs interrupted and jobs lost by the previous process, poll jobs, a first reading and the model prices.
 /// </summary>
 public sealed class AppInitializer(
 	IStorageInitializer storage,
 	ISettingsService settingsService,
 	ITriggerService triggers,
 	IModelPriceRepository prices,
+	IProviderStateRepository states,
 	IJobScheduler scheduler,
 	ILogger<AppInitializer> logger) : IHostedService
 {
@@ -32,6 +33,13 @@ public sealed class AppInitializer(
 
 		foreach (var provider in Enum.GetValues<Provider>())
 		{
+			// The scheduled jobs ended with the previous process: forgotten here, the first reading schedules them again.
+			var state = await states.Get(provider, cancellationToken);
+			if (state is not { PendingResetCheck: null, PendingCreditCheck: null, KeepAlive: null })
+			{
+				await states.Save(state with { PendingResetCheck = null, PendingCreditCheck = null, KeepAlive = null }, cancellationToken);
+			}
+
 			scheduler.SetPollInterval(provider, settings.Polling.For(provider));
 			scheduler.EnqueuePoll(provider);
 		}

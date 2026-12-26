@@ -1,7 +1,4 @@
 using Hangfire;
-using Hangfire.Mongo;
-using Hangfire.Mongo.Migration.Strategies;
-using Hangfire.Mongo.Migration.Strategies.Backup;
 using LlmUsageMonitor.Abstractions.Data;
 using LlmUsageMonitor.Abstractions.Helpers;
 using LlmUsageMonitor.Abstractions.Injections;
@@ -9,18 +6,15 @@ using LlmUsageMonitor.Abstractions.Interfaces.Adapters;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using MongoDB.Driver;
 
 namespace LlmUsageMonitor.Adapters.Hangfire;
 
 /// <summary>
-///     Hangfire runs inside the API process, in the application database: its collections are prefixed, so a single Mongo
-///     user with <c>readWrite</c> on that database covers the whole application.
+///     Hangfire runs inside the API process and keeps its jobs in memory: the AppInitializer of the core module schedules them
+///     again on every start.
 /// </summary>
 public sealed class HangfireAdapterModule : IModule
 {
-	public const string CollectionPrefix = "hangfire";
-
 	public void Load(IServiceCollection services, IConfiguration configuration)
 	{
 		// Integration tests and the build-time OpenAPI generation never start the Hangfire server: jobs are only logged.
@@ -31,26 +25,13 @@ public sealed class HangfireAdapterModule : IModule
 			return;
 		}
 
-		// The storage shares the client and the database of the MongoDB adapter (MongoAdapterModule): one connection pool.
-		services.AddHangfire((sp, config) => config
+		services.AddHangfire(config => config
 			.SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
 			.UseSimpleAssemblyNameTypeSerializer()
 			.UseRecommendedSerializerSettings()
 			// Hangfire never replays a job: the automatic trigger schedules its own bounded retries (TriggerService.RetryDelays).
 			.UseFilter(new AutomaticRetryAttribute { Attempts = 0 })
-			.UseMongoStorage(sp.GetRequiredService<IMongoClient>(), sp.GetRequiredService<IMongoDatabase>().DatabaseNamespace.DatabaseName, new MongoStorageOptions
-			{
-				MigrationOptions = new()
-				{
-					MigrationStrategy = new MigrateMongoMigrationStrategy(),
-					// A schema migration of a new Hangfire.Mongo version first copies the hangfire.* collections (suffix
-					// "migrationbackup") in the same database: a failed migration can be rolled back.
-					BackupStrategy = new CollectionMongoBackupStrategy()
-				},
-				// The Aspire MongoDB container is a standalone server, without the replica set change streams need.
-				CheckQueuedJobsStrategy = CheckQueuedJobsStrategy.TailNotificationsCollection,
-				Prefix = CollectionPrefix
-			}));
+			.UseInMemoryStorage());
 		services.AddHangfireServer(options => options.WorkerCount = 4);
 
 		services.AddTransient<ProviderJobs>();
