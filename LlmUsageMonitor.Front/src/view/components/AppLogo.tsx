@@ -1,6 +1,6 @@
 import { Box } from "@mui/material";
 
-/** The "↗" mark of the application: small and tinted in the sidebar, large and filled on the sign-in screens. */
+/** The "↗" mark of the application: small and tinted in the sidebar, large and filled on the access-denied screen. */
 export const AppLogo = ({ size = 37, filled = false }: { size?: number; filled?: boolean }) => (
 	<Box
 		aria-hidden="true"

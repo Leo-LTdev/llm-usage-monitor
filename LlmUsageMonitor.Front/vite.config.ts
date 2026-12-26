@@ -7,9 +7,11 @@ const config = getDefaultConfig({ basePath: import.meta.dirname, port: 3000, use
 // Aspire injects the API endpoint; the fallback matches the WebApi launch profile.
 const apiUrl = process.env.services__api__https__0 ?? "https://localhost:7231";
 
-// Same origin as in production: the API also answers the Hangfire dashboard, its OIDC callback and the Swagger UI.
-// The Host header is kept so the API builds its redirect URIs on https://localhost:3000.
-const apiPaths = ["/api", "/hangfire", "/signin-oidc", "/swagger", "/openapi"];
+// Same origin as in production: the API also answers the Hangfire dashboard and the Swagger UI.
+const apiPaths = ["/api", "/hangfire", "/swagger", "/openapi"];
+
+// Stands in for Tailscale Serve, with the account of appsettings.Development.json.
+const identity = { "Tailscale-User-Login": "dev@localhost" };
 
 export default defineConfig({
 	...config,
@@ -17,9 +19,9 @@ export default defineConfig({
 	fmt: { ...config.fmt, ignorePatterns: [...config.fmt.ignorePatterns, "openapi/**"] },
 	server: {
 		...config.server,
-		// Keycloak callbacks and web origins require this exact port. Never silently move to 3001.
+		// The notifications open App:PublicUrl on this exact port. Never silently move to 3001.
 		strictPort: true,
-		proxy: Object.fromEntries(apiPaths.map((path) => [path, { target: apiUrl, secure: false }])),
+		proxy: Object.fromEntries(apiPaths.map((path) => [path, { target: apiUrl, secure: false, headers: identity }])),
 	},
 	test: {
 		environment: "jsdom",

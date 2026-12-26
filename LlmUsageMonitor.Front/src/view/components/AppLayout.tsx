@@ -2,17 +2,13 @@ import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
-import LogoutIcon from "@mui/icons-material/Logout";
-import { Avatar, Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { NavLink, Outlet } from "react-router";
 import { routes } from "@/config/routes";
 import { runtimeConfig } from "@/config/runtime.config";
-import { useAuth } from "@/view/context/auth.context";
 import { AppLogo } from "@components/AppLogo";
 
 export const AppLayout = () => {
-	const { user, signOut } = useAuth();
-	const username = user?.profile.preferred_username;
 	return (
 		<Box sx={{ display: { md: "flex" }, minHeight: "100vh" }}>
 			<Box
@@ -89,28 +85,7 @@ export const AppLayout = () => {
 					</Button>
 				</Stack>
 				<Box sx={{ mt: "auto", pt: { xs: 2, md: 4 } }}>
-					<Stack direction="row" spacing={1.5} sx={{ alignItems: "center", borderTop: 1, borderColor: "divider", pt: 2 }}>
-						<Avatar
-							aria-hidden="true"
-							variant="rounded"
-							sx={{ width: 32, height: 32, borderRadius: "10px", bgcolor: "surface.accent", color: "primary.main", fontFamily: "IBM Plex Mono", fontSize: "0.85rem" }}
-						>
-							{username?.[0]?.toUpperCase() ?? "?"}
-						</Avatar>
-						<Typography
-							variant="body2"
-							title={username}
-							sx={{ flex: 1, minWidth: 0, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-						>
-							{username}
-						</Typography>
-						<Tooltip title="Sign out">
-							<IconButton aria-label="Sign out" size="small" onClick={signOut} sx={{ color: "text.secondary", "&:hover": { color: "text.primary" } }}>
-								<LogoutIcon fontSize="small" />
-							</IconButton>
-						</Tooltip>
-					</Stack>
-					<Typography variant="caption" component="p" sx={{ color: "text.secondary", fontFamily: "IBM Plex Mono", mt: 1.5 }}>
+					<Typography variant="caption" component="p" sx={{ color: "text.secondary", fontFamily: "IBM Plex Mono", borderTop: 1, borderColor: "divider", pt: 2 }}>
 						v{runtimeConfig.version}
 					</Typography>
 				</Box>

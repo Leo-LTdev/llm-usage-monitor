@@ -1,20 +1,16 @@
-import type { User } from "oidc-client-ts";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { ApiError, apiErrorMessage, onAuthFailure, retryQuery, toApiError } from "@/core/apis/api-error";
 import { configureApiClient } from "@/core/apis/api.client";
 import { client } from "@/core/apis/generated/client.gen";
 import { getDashboard } from "@/core/apis/generated/sdk.gen";
 import { apiUrl, dashboard } from "./fixtures";
 
-const getUser = vi.hoisted(() => vi.fn());
-vi.mock("@/core/auth/user-manager", () => ({ userManager: { getUser } }));
-
-const authorizations: (string | null)[] = [];
+const requested: Request[] = [];
 const server = setupServer(
 	http.get(`${apiUrl}/api/dashboard`, ({ request }) => {
-		authorizations.push(request.headers.get("Authorization"));
+		requested.push(request);
 		return HttpResponse.json(dashboard);
 	})
 );
@@ -26,16 +22,11 @@ beforeAll(() => {
 });
 afterAll(() => server.close());
 
-describe("request interceptor", () => {
-	it("sends the access token of a valid session only", async () => {
-		getUser.mockResolvedValueOnce({ expired: false, access_token: "tk_valid" } as User);
-		await getDashboard();
-		getUser.mockResolvedValueOnce({ expired: true, access_token: "tk_old" } as User);
-		await getDashboard();
-		getUser.mockResolvedValueOnce(null);
+describe("api client", () => {
+	it("sends no credential of its own: Tailscale adds the account", async () => {
 		await getDashboard();
 
-		expect(authorizations).toEqual(["Bearer tk_valid", null, null]);
+		expect(requested.map((request) => request.headers.get("Authorization"))).toEqual([null]);
 	});
 });
 
@@ -50,7 +41,7 @@ describe("error interceptor", () => {
 		expect(toApiError(abort, undefined)).toBe(abort);
 	});
 
-	it("reports the 401 and 403 to the session, not the other failures", () => {
+	it("reports the 401 and 403 to the access-denied screen, not the other failures", () => {
 		const reported: number[] = [];
 		const stop = onAuthFailure((status) => reported.push(status));
 
@@ -73,7 +64,7 @@ describe("error interceptor", () => {
 
 	it("words the failure by status", () => {
 		expect(apiErrorMessage(new ApiError(null, {}))).toBe("The API could not be reached: check the connection.");
-		expect(apiErrorMessage(new ApiError(403, {}))).toBe("Access denied: the account lacks the admin role.");
+		expect(apiErrorMessage(new ApiError(403, {}))).toBe("Access denied: this Tailscale account is not the one of the monitor.");
 		expect(apiErrorMessage(new ApiError(502, {}))).toBe("Server error (502): see the service logs.");
 		expect(apiErrorMessage(new ApiError(409, {}), { 409: "Busy." })).toBe("Busy.");
 	});

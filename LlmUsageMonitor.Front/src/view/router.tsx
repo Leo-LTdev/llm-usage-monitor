@@ -12,7 +12,6 @@ const PageLoader = () => (
 
 // Each page is its own chunk: the charts (@mui/x-charts, d3) only load with History and Usage.
 export const appRoutes: RouteObject[] = [
-	{ path: routes.authCallback, lazy: async () => ({ Component: (await import("@pages/AuthCallback")).AuthCallback }), HydrateFallback: PageLoader },
 	{
 		path: routes.dashboard,
 		element: (

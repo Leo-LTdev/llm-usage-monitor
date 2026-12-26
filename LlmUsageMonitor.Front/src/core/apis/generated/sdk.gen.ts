@@ -18,32 +18,15 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
 
-export const getHistory = <ThrowOnError extends boolean = false>(options?: Options<GetHistoryData, ThrowOnError>): RequestResult<GetHistoryResponses, GetHistoryErrors, ThrowOnError> => (options?.client ?? client).get<GetHistoryResponses, GetHistoryErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/history',
-    ...options
-});
+export const getHistory = <ThrowOnError extends boolean = false>(options?: Options<GetHistoryData, ThrowOnError>): RequestResult<GetHistoryResponses, GetHistoryErrors, ThrowOnError> => (options?.client ?? client).get<GetHistoryResponses, GetHistoryErrors, ThrowOnError>({ url: '/api/history', ...options });
 
-export const triggerProvider = <ThrowOnError extends boolean = false>(options: Options<TriggerProviderData, ThrowOnError>): RequestResult<TriggerProviderResponses, TriggerProviderErrors, ThrowOnError> => (options.client ?? client).post<TriggerProviderResponses, TriggerProviderErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/providers/{provider}/trigger',
-    ...options
-});
+export const triggerProvider = <ThrowOnError extends boolean = false>(options: Options<TriggerProviderData, ThrowOnError>): RequestResult<TriggerProviderResponses, TriggerProviderErrors, ThrowOnError> => (options.client ?? client).post<TriggerProviderResponses, TriggerProviderErrors, ThrowOnError>({ url: '/api/providers/{provider}/trigger', ...options });
 
-export const getTriggerRun = <ThrowOnError extends boolean = false>(options: Options<GetTriggerRunData, ThrowOnError>): RequestResult<GetTriggerRunResponses, GetTriggerRunErrors, ThrowOnError> => (options.client ?? client).get<GetTriggerRunResponses, GetTriggerRunErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/trigger-runs/{id}',
-    ...options
-});
+export const getTriggerRun = <ThrowOnError extends boolean = false>(options: Options<GetTriggerRunData, ThrowOnError>): RequestResult<GetTriggerRunResponses, GetTriggerRunErrors, ThrowOnError> => (options.client ?? client).get<GetTriggerRunResponses, GetTriggerRunErrors, ThrowOnError>({ url: '/api/trigger-runs/{id}', ...options });
 
-export const getPollingSettings = <ThrowOnError extends boolean = false>(options?: Options<GetPollingSettingsData, ThrowOnError>): RequestResult<GetPollingSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPollingSettingsResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/settings/polling',
-    ...options
-});
+export const getPollingSettings = <ThrowOnError extends boolean = false>(options?: Options<GetPollingSettingsData, ThrowOnError>): RequestResult<GetPollingSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetPollingSettingsResponses, unknown, ThrowOnError>({ url: '/api/settings/polling', ...options });
 
 export const updatePollingSettings = <ThrowOnError extends boolean = false>(options: Options<UpdatePollingSettingsData, ThrowOnError>): RequestResult<UpdatePollingSettingsResponses, UpdatePollingSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdatePollingSettingsResponses, UpdatePollingSettingsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/settings/polling',
     ...options,
     headers: {
@@ -52,14 +35,9 @@ export const updatePollingSettings = <ThrowOnError extends boolean = false>(opti
     }
 });
 
-export const getTriggerSettings = <ThrowOnError extends boolean = false>(options?: Options<GetTriggerSettingsData, ThrowOnError>): RequestResult<GetTriggerSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetTriggerSettingsResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/settings/triggers',
-    ...options
-});
+export const getTriggerSettings = <ThrowOnError extends boolean = false>(options?: Options<GetTriggerSettingsData, ThrowOnError>): RequestResult<GetTriggerSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetTriggerSettingsResponses, unknown, ThrowOnError>({ url: '/api/settings/triggers', ...options });
 
 export const updateTriggerSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateTriggerSettingsData, ThrowOnError>): RequestResult<UpdateTriggerSettingsResponses, UpdateTriggerSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateTriggerSettingsResponses, UpdateTriggerSettingsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/settings/triggers',
     ...options,
     headers: {
@@ -68,14 +46,9 @@ export const updateTriggerSettings = <ThrowOnError extends boolean = false>(opti
     }
 });
 
-export const getNotificationSettings = <ThrowOnError extends boolean = false>(options?: Options<GetNotificationSettingsData, ThrowOnError>): RequestResult<GetNotificationSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetNotificationSettingsResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/settings/notifications',
-    ...options
-});
+export const getNotificationSettings = <ThrowOnError extends boolean = false>(options?: Options<GetNotificationSettingsData, ThrowOnError>): RequestResult<GetNotificationSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetNotificationSettingsResponses, unknown, ThrowOnError>({ url: '/api/settings/notifications', ...options });
 
 export const updateNotificationSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateNotificationSettingsData, ThrowOnError>): RequestResult<UpdateNotificationSettingsResponses, UpdateNotificationSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateNotificationSettingsResponses, UpdateNotificationSettingsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/settings/notifications',
     ...options,
     headers: {
@@ -84,20 +57,11 @@ export const updateNotificationSettings = <ThrowOnError extends boolean = false>
     }
 });
 
-export const sendTestNotification = <ThrowOnError extends boolean = false>(options?: Options<SendTestNotificationData, ThrowOnError>): RequestResult<SendTestNotificationResponses, SendTestNotificationErrors, ThrowOnError> => (options?.client ?? client).post<SendTestNotificationResponses, SendTestNotificationErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/settings/notifications/test',
-    ...options
-});
+export const sendTestNotification = <ThrowOnError extends boolean = false>(options?: Options<SendTestNotificationData, ThrowOnError>): RequestResult<SendTestNotificationResponses, SendTestNotificationErrors, ThrowOnError> => (options?.client ?? client).post<SendTestNotificationResponses, SendTestNotificationErrors, ThrowOnError>({ url: '/api/settings/notifications/test', ...options });
 
-export const getDashboard = <ThrowOnError extends boolean = false>(options?: Options<GetDashboardData, ThrowOnError>): RequestResult<GetDashboardResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetDashboardResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/dashboard',
-    ...options
-});
+export const getDashboard = <ThrowOnError extends boolean = false>(options?: Options<GetDashboardData, ThrowOnError>): RequestResult<GetDashboardResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetDashboardResponses, unknown, ThrowOnError>({ url: '/api/dashboard', ...options });
 
 export const consumeResetCredit = <ThrowOnError extends boolean = false>(options: Options<ConsumeResetCreditData, ThrowOnError>): RequestResult<ConsumeResetCreditResponses, ConsumeResetCreditErrors, ThrowOnError> => (options.client ?? client).post<ConsumeResetCreditResponses, ConsumeResetCreditErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/providers/{provider}/reset-credits/consume',
     ...options,
     headers: {
@@ -106,14 +70,9 @@ export const consumeResetCredit = <ThrowOnError extends boolean = false>(options
     }
 });
 
-export const getResetCreditSettings = <ThrowOnError extends boolean = false>(options?: Options<GetResetCreditSettingsData, ThrowOnError>): RequestResult<GetResetCreditSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetResetCreditSettingsResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/settings/reset-credits',
-    ...options
-});
+export const getResetCreditSettings = <ThrowOnError extends boolean = false>(options?: Options<GetResetCreditSettingsData, ThrowOnError>): RequestResult<GetResetCreditSettingsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetResetCreditSettingsResponses, unknown, ThrowOnError>({ url: '/api/settings/reset-credits', ...options });
 
 export const updateResetCreditSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateResetCreditSettingsData, ThrowOnError>): RequestResult<UpdateResetCreditSettingsResponses, UpdateResetCreditSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateResetCreditSettingsResponses, UpdateResetCreditSettingsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/settings/reset-credits',
     ...options,
     headers: {
@@ -122,14 +81,9 @@ export const updateResetCreditSettings = <ThrowOnError extends boolean = false>(
     }
 });
 
-export const getTokenUsage = <ThrowOnError extends boolean = false>(options?: Options<GetTokenUsageData, ThrowOnError>): RequestResult<GetTokenUsageResponses, GetTokenUsageErrors, ThrowOnError> => (options?.client ?? client).get<GetTokenUsageResponses, GetTokenUsageErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/token-usage',
-    ...options
-});
+export const getTokenUsage = <ThrowOnError extends boolean = false>(options?: Options<GetTokenUsageData, ThrowOnError>): RequestResult<GetTokenUsageResponses, GetTokenUsageErrors, ThrowOnError> => (options?.client ?? client).get<GetTokenUsageResponses, GetTokenUsageErrors, ThrowOnError>({ url: '/api/token-usage', ...options });
 
 export const uploadTokenUsage = <ThrowOnError extends boolean = false>(options: Options<UploadTokenUsageData, ThrowOnError>): RequestResult<UploadTokenUsageResponses, UploadTokenUsageErrors, ThrowOnError> => (options.client ?? client).post<UploadTokenUsageResponses, UploadTokenUsageErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/token-usage',
     ...options,
     headers: {

@@ -1,66 +1,36 @@
-import { Alert, Button, CircularProgress, Stack, Typography } from "@mui/material";
-import type { ReactNode } from "react";
-import { useAuth } from "@/view/context/auth.context";
+import { Button, Stack, Typography } from "@mui/material";
+import { type ReactNode, useEffect, useState } from "react";
+import { type AuthFailure, onAuthFailure } from "@/core/apis/api-error";
 import { AppLogo } from "@components/AppLogo";
 
-/** Centred card of the sign-in and access-denied screens. */
-const AuthCard = ({ children }: { children: ReactNode }) => (
-	<Stack component="main" sx={{ minHeight: "100vh", alignItems: "center", justifyContent: "center", p: 3 }}>
-		<Stack spacing={3} sx={{ width: "100%", maxWidth: 540, p: { xs: 3, sm: 6 }, border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "background.paper" }}>
-			<AppLogo size={56} filled />
-			<Typography variant="overline" color="primary">
-				LLM Usage Monitor
-			</Typography>
-			{children}
-		</Stack>
-	</Stack>
-);
+const explanations: Record<AuthFailure, string> = {
+	401: "The request carries no Tailscale account. Open the monitor by its Tailscale address, from a device signed in to your account and without a tag.",
+	403: "This device is signed in to Tailscale with an account that is not the one of the monitor.",
+};
 
+/** Tailscale signs the user in: the only screen left is the refusal of the API, whichever call received it. */
 export const ProtectedRoute = ({ children }: { children: ReactNode }) => {
-	const { user, loading, sessionExpired, accessDenied, signIn, signOut } = useAuth();
+	const [failure, setFailure] = useState<AuthFailure | null>(null);
 
-	if (loading) {
-		return (
-			<Stack sx={{ minHeight: "100vh", alignItems: "center", justifyContent: "center" }}>
-				<CircularProgress aria-label="Loading the session" />
-			</Stack>
-		);
-	}
+	useEffect(() => onAuthFailure(setFailure), []);
 
-	if (!user) {
-		return (
-			<AuthCard>
-				<Typography variant="h1" sx={{ fontSize: { xs: "2rem", sm: "2.75rem" } }}>
-					LLM Monitor
+	if (failure === null) return children;
+
+	return (
+		<Stack component="main" sx={{ minHeight: "100vh", alignItems: "center", justifyContent: "center", p: 3 }}>
+			<Stack spacing={3} sx={{ width: "100%", maxWidth: 540, p: { xs: 3, sm: 6 }, border: 1, borderColor: "divider", borderRadius: 2, bgcolor: "background.paper" }}>
+				<AppLogo size={56} filled />
+				<Typography variant="overline" color="primary">
+					LLM Usage Monitor
 				</Typography>
-				{sessionExpired && <Alert severity="info">Your session has expired. Sign in again to go back to the page you were on.</Alert>}
-				<Typography sx={{ color: "text.secondary" }}>See your Claude, Codex and Copilot quotas, follow the resets and drive the restarts.</Typography>
-				<Button variant="contained" onClick={signIn} size="large">
-					Sign in
-				</Button>
-				<Typography variant="caption" sx={{ color: "text.secondary" }}>
-					Sign in required to access the dashboard.
-				</Typography>
-			</AuthCard>
-		);
-	}
-
-	if (accessDenied) {
-		return (
-			<AuthCard>
 				<Typography variant="h1" sx={{ fontSize: { xs: "2rem", sm: "2.75rem" } }}>
 					Access denied
 				</Typography>
-				<Typography sx={{ color: "text.secondary" }}>
-					The account <strong>{user.profile.preferred_username ?? user.profile.sub}</strong> is signed in but does not have the <code>llm-usage-monitor:admin</code> role.
-					Ask for it, then sign in again, or sign in with another account.
-				</Typography>
-				<Button variant="contained" onClick={signOut} size="large">
-					Sign out
+				<Typography sx={{ color: "text.secondary" }}>{explanations[failure]}</Typography>
+				<Button variant="contained" onClick={() => window.location.reload()} size="large">
+					Try again
 				</Button>
-			</AuthCard>
-		);
-	}
-
-	return children;
+			</Stack>
+		</Stack>
+	);
 };

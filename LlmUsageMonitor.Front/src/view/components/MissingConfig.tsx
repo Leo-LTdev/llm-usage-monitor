@@ -1,6 +1,6 @@
 import { Alert, AlertTitle, Box, Stack, Typography } from "@mui/material";
 
-/** Shown instead of the application when `/conf.js` (or Aspire in development) leaves an entry empty. */
+/** Shown instead of the application when `/conf.js` leaves an entry empty. */
 export const MissingConfig = ({ missing }: { missing: string[] }) => (
 	<Stack component="main" sx={{ minHeight: "100vh", alignItems: "center", justifyContent: "center", p: 3 }}>
 		<Alert severity="error" sx={{ maxWidth: 640 }}>
@@ -17,8 +17,7 @@ export const MissingConfig = ({ missing }: { missing: string[] }) => (
 					</li>
 				))}
 			</Box>
-			In development, start the front with <code>aspire run</code>, which injects the Keycloak realm. In production, the API serves <code>/conf.js</code> from its{" "}
-			<code>Oidc</code> settings.
+			They come from <code>/conf.js</code>, which the API serves in production and the development server reads from <code>public/</code>.
 		</Alert>
 	</Stack>
 );

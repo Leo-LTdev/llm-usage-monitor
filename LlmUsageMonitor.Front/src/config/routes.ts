@@ -3,5 +3,4 @@ export const routes = {
 	history: "/history",
 	usage: "/usage",
 	settings: "/settings",
-	authCallback: "/auth/callback",
 } as const;
