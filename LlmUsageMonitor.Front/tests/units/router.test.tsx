@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vite-plus/test";
-import { appRoutes } from "@/view/router";
+import { appRoutes, publicPath } from "@/view/router";
 import { theme } from "@/view/theme";
 import { mockApi, testQueryClient } from "./render";
 
@@ -17,6 +17,14 @@ const renderApp = (path: string) =>
 			</QueryClientProvider>
 		</ThemeProvider>
 	);
+
+describe("publicPath", () => {
+	it("follows the path of the API, the root without one or without configuration", () => {
+		expect(publicPath("https://machine.test/llm-monitor-usage")).toBe("/llm-monitor-usage");
+		expect(publicPath("https://machine.test")).toBe("/");
+		expect(publicPath("")).toBe("/");
+	});
+});
 
 describe("router and layout", () => {
 	it("loads the requested page lazily inside the layout", async () => {

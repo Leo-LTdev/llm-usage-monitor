@@ -68,6 +68,7 @@ builder.Services.AddAuthorizationBuilder()
 
 var app = builder.Build();
 
+app.UsePublicPath();
 app.UseLocalProxyOnly();
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
@@ -75,10 +76,9 @@ app.UseSameSiteWrites();
 // Unhandled errors become a 500 ProblemDetails; the business errors are Result values mapped by the controllers (ToActionResult).
 app.UseExceptionHandler();
 
-// "/" serves index.html; the other client routes go through the SPA fallback (ProductionHosting.MapSpa).
+// index.html is served by ProductionHosting.MapSpa, for "/" and the client routes.
 // Static files are served before the authorization: the published SPA and its assets are public.
 app.UseEmbeddedSpa();
-app.UseDefaultFiles();
 app.UseStaticFiles();
 
 // Swagger UI and the OpenAPI document outside production only: the document is committed with the front, and every call
@@ -112,7 +112,7 @@ app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Con
 // Mapped wherever Hangfire is configured (not in the build-time OpenAPI generation, nor in most integration tests).
 if (app.Services.GetService<IGlobalConfiguration>() is { })
 {
-	app.MapHangfireDashboard("/hangfire", new() { Authorization = [], DashboardTitle = "LLM Usage Monitor · jobs", AppPath = "/" })
+	app.MapHangfireDashboard("/hangfire", new() { Authorization = [], DashboardTitle = "LLM Usage Monitor · jobs", AppPath = $"{app.PublicPath()}/" })
 		.RequireAuthorization(AdminPolicy.Name);
 }
 

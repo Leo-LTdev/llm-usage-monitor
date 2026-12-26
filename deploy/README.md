@@ -28,8 +28,9 @@ Cible : un Debian 13 sans Docker. Un exécutable unique, lancé par systemd, qui
 4. Publication dans Tailscale (MagicDNS et certificats HTTPS activés dans la console) :
    ```sh
    systemctl enable --now llm-usage-monitor
-   tailscale serve --bg --https=443 http://127.0.0.1:5000
+   tailscale serve --bg --https=443 --set-path=/llm-monitor-usage http://127.0.0.1:5000/llm-monitor-usage
    ```
+   Le chemin est celui de `App:PublicUrl`, écrit deux fois : `tailscale serve` le retire puis l'ajoute à l'adresse visée.
 
 Ne jamais utiliser `tailscale funnel` : il publierait l'application sur Internet. Elle répondrait 401, faute de compte, mais serait visible.
 

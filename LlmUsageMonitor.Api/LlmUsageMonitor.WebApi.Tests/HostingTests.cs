@@ -1,5 +1,9 @@
 using System.Net;
+using Hangfire;
+using Hangfire.InMemory;
 using LlmUsageMonitor.Hosting;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Shouldly;
 using Xunit;
 
@@ -67,6 +71,57 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		var response = await client.GetAsync("/api/unknown", TestContext.Current.CancellationToken);
 
 		response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+	}
+}
+
+/// <summary>The API published by Tailscale Serve under a path, which it keeps.</summary>
+public sealed class PublicPathApiFactory : ApiFactory
+{
+	public const string PublicPath = "/llm-monitor-usage";
+
+	protected override string IndexHtml => "<script src=\"./assets/index-test.js\"></script>";
+
+	protected override void ConfigureWebHost(IWebHostBuilder builder)
+	{
+		base.ConfigureWebHost(builder);
+		builder.UseSetting("App:PublicUrl", $"https://machine.test{PublicPath}");
+		builder.ConfigureTestServices(services => services.AddHangfire(configuration => configuration.UseStorage(new InMemoryStorage())));
+	}
+}
+
+[Collection(HangfireCollection.Name)]
+public sealed class PublicPathTests(PublicPathApiFactory factory) : IClassFixture<PublicPathApiFactory>
+{
+	[Theory]
+	[InlineData("/llm-monitor-usage", "/llm-monitor-usage/assets/")]
+	[InlineData("/llm-monitor-usage/", "/llm-monitor-usage/assets/")]
+	[InlineData("/llm-monitor-usage/history", "/llm-monitor-usage/assets/")]
+	[InlineData("/", "/assets/")]
+	[InlineData("/history", "/assets/")]
+	public async Task The_shell_loads_its_assets_from_the_path_it_was_opened_with(string path, string assets)
+	{
+		using var client = factory.CreateClient();
+
+		(await client.GetStringAsync(path, TestContext.Current.CancellationToken)).ShouldBe($"<script src=\"{assets}index-test.js\"></script>");
+	}
+
+	[Fact]
+	public async Task Everything_answers_under_the_public_path_with_the_same_access_rules()
+	{
+		var token = TestContext.Current.CancellationToken;
+		using var anonymous = factory.CreateClient();
+		using var admin = factory.CreateAdminClient();
+
+		(await anonymous.GetStringAsync(PublicPathApiFactory.PublicPath + ApiFactory.AssetPath, token)).ShouldContain("marker");
+		(await anonymous.GetStringAsync("/llm-monitor-usage/conf.js", token)).ShouldContain("window.location.origin + \"/llm-monitor-usage\"");
+		(await anonymous.GetStringAsync("/conf.js", token)).ShouldContain("window.location.origin + \"\"");
+		(await anonymous.GetAsync("/llm-monitor-usage/api/dashboard", token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+		(await admin.GetAsync("/llm-monitor-usage/api/dashboard", token)).StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await admin.GetAsync("/llm-monitor-usage/api/unknown", token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+		(await anonymous.GetAsync("/llm-monitor-usage/hangfire", token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+		var dashboard = await admin.GetStringAsync("/llm-monitor-usage/hangfire", token);
+		dashboard.ShouldContain("href=\"/llm-monitor-usage/hangfire/jobs/");
+		dashboard.ShouldContain("href=\"/llm-monitor-usage/\"");
 	}
 }
 

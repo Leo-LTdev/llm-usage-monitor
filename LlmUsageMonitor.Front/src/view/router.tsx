@@ -1,6 +1,7 @@
 import { CircularProgress, Stack } from "@mui/material";
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { routes } from "@/config/routes";
+import { runtimeConfig } from "@/config/runtime.config";
 import { AppLayout } from "@components/AppLayout";
 import { ProtectedRoute } from "@components/auth/ProtectedRoute";
 
@@ -29,4 +30,7 @@ export const appRoutes: RouteObject[] = [
 	},
 ];
 
-export const router = createBrowserRouter(appRoutes);
+/** The site lives under the path of the API, which serves both. */
+export const publicPath = (apiUrl: string) => URL.parse(apiUrl)?.pathname ?? "/";
+
+export const router = createBrowserRouter(appRoutes, { basename: publicPath(runtimeConfig.endpoints.apiUrl) });

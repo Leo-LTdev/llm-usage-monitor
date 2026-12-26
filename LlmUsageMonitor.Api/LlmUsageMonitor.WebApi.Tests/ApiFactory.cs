@@ -34,6 +34,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 	/// <summary>The hosting environment: anything but Production exposes Swagger UI and the OpenAPI document.</summary>
 	protected virtual string EnvironmentName => "Testing";
 
+	/// <summary>The shell of the published SPA.</summary>
+	protected virtual string IndexHtml => IndexMarker;
+
 	/// <summary>Whether the real Hangfire storage and job server run; otherwise jobs are recorded by <see cref="Scheduler" />.</summary>
 	protected virtual bool HangfireEnabled => false;
 
@@ -43,7 +46,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 	public async ValueTask InitializeAsync()
 	{
 		Directory.CreateDirectory(Path.Combine(WebRoot, "assets"));
-		await File.WriteAllTextAsync(Path.Combine(WebRoot, "index.html"), IndexMarker);
+		await File.WriteAllTextAsync(Path.Combine(WebRoot, "index.html"), IndexHtml);
 		await File.WriteAllTextAsync(Path.Combine(WebRoot, AssetPath.TrimStart('/')), "export const marker = 1;");
 	}
 

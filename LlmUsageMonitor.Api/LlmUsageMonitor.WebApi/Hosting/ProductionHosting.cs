@@ -1,8 +1,11 @@
 using System.Reflection;
 using System.Text.Json;
+using LlmUsageMonitor.Abstractions.Configurations;
+using Microsoft.AspNetCore.Builder.Extensions;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 
 namespace LlmUsageMonitor.Hosting;
 
@@ -76,6 +79,26 @@ public static class ProductionHosting
 			}
 
 		sources.Insert(lastJsonFile + 1, settings);
+	}
+
+	/// <summary>The path of <see cref="AppConfig.PublicUrl" /> without its final slash, empty at the root.</summary>
+	public static string PublicPath(this WebApplication app)
+	{
+		var publicUrl = app.Services.GetRequiredService<IOptions<AppConfig>>().Value.PublicUrl;
+		return Uri.TryCreate(publicUrl, UriKind.Absolute, out var uri) ? uri.AbsolutePath.TrimEnd('/') : "";
+	}
+
+	/// <summary>
+	///     Serves the application under its <see cref="PublicPath" /> too, for a proxy that keeps this path.
+	///     Without it, the addresses stay at the root: health checks, development. Placed first: everything after reads the path.
+	/// </summary>
+	public static void UsePublicPath(this WebApplication app)
+	{
+		if (app.PublicPath() is { Length: > 0 } path)
+		{
+			// Not UsePathBase: it also routes at once, and the static files step aside for an endpoint already selected.
+			app.UseMiddleware<UsePathBaseMiddleware>(new PathString(path));
+		}
 	}
 
 	/// <summary>
@@ -163,29 +186,37 @@ public static class ProductionHosting
 		app.MapGet("/conf.js", (HttpContext context) =>
 			{
 				context.Response.Headers.CacheControl = "no-store";
-				return Results.Text(RuntimeConfigScript(), "text/javascript; charset=utf-8");
+				return Results.Text(RuntimeConfigScript(context.Request.PathBase), "text/javascript; charset=utf-8");
 			})
 			.AllowAnonymous()
 			.ExcludeFromDescription();
 
-		if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
-		{
-			app.MapFallbackToFile($"{{*path:regex(^(?!{ApiPaths}).*$)}}", "index.html")
-				.AllowAnonymous();
-		}
+		var index = app.Environment.WebRootFileProvider.GetFileInfo("index.html");
+		if (!index.Exists) return;
+
+		using var reader = new StreamReader(index.CreateReadStream());
+		var html = reader.ReadToEnd();
+		// The build writes relative addresses, wrong for a client route or without the final slash: completed with the public path.
+		foreach (var pattern in new[] { "/", $"{{*path:regex(^(?!{ApiPaths}).*$)}}" })
+			app.MapMethods(pattern, [HttpMethods.Get, HttpMethods.Head],
+					(HttpContext context) => Results.Text(html.Replace("=\"./", $"=\"{context.Request.PathBase}/"), "text/html; charset=utf-8"))
+				.WithOrder(int.MaxValue)
+				.AllowAnonymous()
+				.ExcludeFromDescription();
 	}
 
 	/// <summary>
-	///     The configuration read by the SPA before it starts; the origin comes from the browser.
+	///     The configuration read by the SPA before it starts; the origin comes from the browser, the path from the request.
 	/// </summary>
-	public static string RuntimeConfigScript()
+	public static string RuntimeConfigScript(PathString pathBase)
 	{
 		var version = JsonSerializer.Serialize(Version);
+		var path = JsonSerializer.Serialize(pathBase.ToString());
 		return $$"""
 		         window["llm-usage-monitor"] = {
 		         	config: {
 		         		version: {{version}},
-		         		endpoints: { apiUrl: window.location.origin },
+		         		endpoints: { apiUrl: window.location.origin + {{path}} },
 		         	},
 		         };
 		         """;

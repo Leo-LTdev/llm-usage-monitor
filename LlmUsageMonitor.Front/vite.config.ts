@@ -15,6 +15,8 @@ const identity = { "Tailscale-User-Login": "dev@localhost" };
 
 export default defineConfig({
 	...config,
+	// Relative addresses: the API serves the site under the path of App:PublicUrl.
+	base: "./",
 	// The OpenAPI document is written by the WebApi build and committed as is.
 	fmt: { ...config.fmt, ignorePatterns: [...config.fmt.ignorePatterns, "openapi/**"] },
 	server: {

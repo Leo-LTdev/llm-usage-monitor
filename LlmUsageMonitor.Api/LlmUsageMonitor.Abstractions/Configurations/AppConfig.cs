@@ -10,7 +10,8 @@ public sealed class AppConfig
 	public const string Section = "App";
 
 	/// <summary>
-	///     The public origin of the dashboard, opened by a click on a notification.
+	///     The public address of the dashboard, opened by a click on a notification. The application also answers under its path,
+	///     e.g. <c>https://machine.tailnet.ts.net/llm-monitor-usage</c>.
 	/// </summary>
 	public string PublicUrl { get; init; } = "https://localhost:3000";
 
