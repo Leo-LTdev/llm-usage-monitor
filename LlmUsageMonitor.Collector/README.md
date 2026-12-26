@@ -15,7 +15,7 @@ Download `llm-usage-win-x64.exe`, `llm-usage-linux-x64` or `llm-usage-linux-arm6
 
 ```sh
 ./llm-usage-linux-x64 install   # copies itself to ~/.local/bin/llm-usage and schedules `sync` every 5 minutes
-llm-usage config set apiBaseUrl https://<machine>.<tailnet>.ts.net   # once: the Tailscale address of the monitor
+llm-usage config set apiBaseUrl https://<machine>.<tailnet>.ts.net/llm-monitor-usage   # once: the address of the monitor (App:PublicUrl)
 llm-usage status
 ```
 
