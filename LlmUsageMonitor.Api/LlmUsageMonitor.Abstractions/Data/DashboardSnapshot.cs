@@ -9,7 +9,10 @@ public enum Provider
 	Codex,
 
 	/// <summary>GitHub Copilot: monitored only, its monthly allowance has no window to open.</summary>
-	Copilot
+	Copilot,
+
+	/// <summary>Gemini, through the Antigravity CLI: monitored only.</summary>
+	Gemini
 }
 
 /// <summary>

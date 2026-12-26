@@ -61,6 +61,15 @@ export const copilot: ProviderDashboard = {
 	quota: { plan: "business", entitlement: 300, remaining: 45, overageCount: 0, overagePermitted: false, unlimited: false, resetsAt: "2026-10-01T00:00:00Z" },
 };
 
+/** Monitored only: a weekly limit, not started yet. */
+export const gemini: ProviderDashboard = {
+	...copilot,
+	provider: "gemini",
+	lastReading: { fetchedAt: iso(-60_000), windows: [{ id: "gemini-weekly", usedPercent: 0, remainingPercent: 100, resetsAt: null, windowDurationMinutes: 10_080 }] },
+	triggerWindowId: "gemini-weekly",
+	quota: null,
+};
+
 export const dashboard: DashboardSnapshot = { providers: [claude, codex], recentTriggerRuns: [], serviceUser: "llm-monitor" };
 
 export const emptyHistory: UsageHistory = { from: iso(-24 * hour), to: iso(0), series: [], triggerRuns: [] };

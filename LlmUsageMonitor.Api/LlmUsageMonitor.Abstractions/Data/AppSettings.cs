@@ -9,16 +9,22 @@ public sealed record AppSettings(PollingSettings Polling, TriggerSettings Trigge
 	public static AppSettings CreateDefault(bool autoTriggerEnabled)
 	{
 		return new(
-			new(3, 3, PollingSettings.DefaultCopilotIntervalMinutes),
+			new(3, 3),
 			new(new(autoTriggerEnabled, "haiku", ReasoningEffort.None), new(autoTriggerEnabled, "gpt-5.6-luna", ReasoningEffort.None)),
 			new("https://ntfy.sh", null, null, NotificationEventsByProvider.Default, 3, null, NotificationSettings.DefaultCredentialExpiryAlertDays));
 	}
 }
 
 /// <param name="CopilotIntervalMinutes">Absent from the settings saved before Copilot: its monthly allowance moves slowly.</param>
-public sealed record PollingSettings(int ClaudeIntervalMinutes, int CodexIntervalMinutes, int CopilotIntervalMinutes = PollingSettings.DefaultCopilotIntervalMinutes)
+/// <param name="GeminiIntervalMinutes">Absent from the settings saved before Gemini: its weekly limit moves slowly.</param>
+public sealed record PollingSettings(
+	int ClaudeIntervalMinutes,
+	int CodexIntervalMinutes,
+	int CopilotIntervalMinutes = PollingSettings.DefaultCopilotIntervalMinutes,
+	int GeminiIntervalMinutes = PollingSettings.DefaultGeminiIntervalMinutes)
 {
 	public const int DefaultCopilotIntervalMinutes = 15;
+	public const int DefaultGeminiIntervalMinutes = 15;
 
 	public const int MinIntervalMinutes = 1;
 	public const int MaxIntervalMinutes = 60;
@@ -46,6 +52,7 @@ public sealed record PollingSettings(int ClaudeIntervalMinutes, int CodexInterva
 		{
 			Provider.Claude => ClaudeIntervalMinutes,
 			Provider.Codex => CodexIntervalMinutes,
+			Provider.Gemini => GeminiIntervalMinutes,
 			_ => CopilotIntervalMinutes
 		};
 	}
@@ -153,9 +160,10 @@ public sealed record NotificationEvents(bool TriggerFailed, bool AuthExpired, bo
 }
 
 /// <param name="Copilot">Absent from the settings saved before Copilot: the default events apply.</param>
-public sealed record NotificationEventsByProvider(NotificationEvents Claude, NotificationEvents Codex, NotificationEvents? Copilot = null)
+/// <param name="Gemini">Absent from the settings saved before Gemini: the default events apply.</param>
+public sealed record NotificationEventsByProvider(NotificationEvents Claude, NotificationEvents Codex, NotificationEvents? Copilot = null, NotificationEvents? Gemini = null)
 {
-	public static NotificationEventsByProvider Default => new(NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default);
+	public static NotificationEventsByProvider Default => new(NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default);
 
 	public NotificationEvents For(Provider provider)
 	{
@@ -163,6 +171,7 @@ public sealed record NotificationEventsByProvider(NotificationEvents Claude, Not
 		{
 			Provider.Claude => Claude,
 			Provider.Codex => Codex,
+			Provider.Gemini => Gemini ?? NotificationEvents.Default,
 			_ => Copilot ?? NotificationEvents.Default
 		};
 	}

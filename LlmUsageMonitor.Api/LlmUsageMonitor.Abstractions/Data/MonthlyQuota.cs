@@ -27,6 +27,7 @@ public static class ProviderNames
 		Provider.Claude => "Claude",
 		Provider.Codex => "Codex",
 		Provider.Copilot => "Copilot",
+		Provider.Gemini => "Gemini",
 		_ => provider.ToString()
 	};
 
@@ -39,6 +40,7 @@ public static class ProviderNames
 		Provider.Claude => "claude auth login",
 		Provider.Codex => "codex login --device-auth",
 		Provider.Copilot => "copilot login",
+		Provider.Gemini => "agy login --no-browser",
 		_ => provider.ToString()
 	};
 }

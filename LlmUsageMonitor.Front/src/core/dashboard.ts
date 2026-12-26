@@ -1,13 +1,13 @@
 import type { Provider, ProviderErrorCode, ProviderHealth, ReasoningEffort, UsageWindow } from "@/core/apis/generated/types.gen";
 
-export const providers: Provider[] = ["claude", "codex", "copilot"];
+export const providers: Provider[] = ["claude", "codex", "copilot", "gemini"];
 
-/** The providers whose windows a prompt opens; Copilot is monitored only. */
-export type TriggerProvider = Exclude<Provider, "copilot">;
+/** The providers whose windows a prompt opens; Copilot and Gemini are monitored only. */
+export type TriggerProvider = Exclude<Provider, "copilot" | "gemini">;
 export const triggerProviders: TriggerProvider[] = ["claude", "codex"];
 
-export const providerLabel: Record<Provider, string> = { claude: "Claude", codex: "Codex", copilot: "Copilot" };
-export const providerColor: Record<Provider, string> = { claude: "#d97757", codex: "#10a37f", copilot: "#8957e5" };
+export const providerLabel: Record<Provider, string> = { claude: "Claude", codex: "Codex", copilot: "Copilot", gemini: "Gemini" };
+export const providerColor: Record<Provider, string> = { claude: "#d97757", codex: "#10a37f", copilot: "#8957e5", gemini: "#4285f4" };
 
 /** The Copilot AI credits, renewed each month (the endpoint still names them premium interactions). */
 export const premiumWindowId = "premium_interactions";
@@ -68,7 +68,12 @@ export function isDegraded(health: ProviderHealth): boolean {
 	return !health.lastSuccessAt || Date.parse(failure.at) >= Date.parse(health.lastSuccessAt);
 }
 
-const loginCommand: Record<Provider, string> = { claude: "claude auth login", codex: "codex login --device-auth", copilot: "copilot login" };
+const loginCommand: Record<Provider, string> = {
+	claude: "claude auth login",
+	codex: "codex login --device-auth",
+	copilot: "copilot login",
+	gemini: "agy login --no-browser",
+};
 
 export type ErrorInfo = { title: string; action: string; severity: "error" | "warning" };
 

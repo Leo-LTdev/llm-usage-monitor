@@ -19,7 +19,8 @@
               "enum": [
                 "claude",
                 "codex",
-                "copilot"
+                "copilot",
+                "gemini"
               ]
             }
           },
@@ -77,7 +78,8 @@
               "enum": [
                 "claude",
                 "codex",
-                "copilot"
+                "copilot",
+                "gemini"
               ]
             }
           }
@@ -418,7 +420,8 @@
               "enum": [
                 "claude",
                 "codex",
-                "copilot"
+                "copilot",
+                "gemini"
               ]
             }
           }
@@ -841,6 +844,16 @@
                 "$ref": "#/components/schemas/NotificationEvents"
               }
             ]
+          },
+          "gemini": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationEvents"
+              }
+            ]
           }
         }
       },
@@ -979,6 +992,11 @@
             "type": "integer",
             "format": "int32",
             "default": 15
+          },
+          "geminiIntervalMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "default": 15
           }
         }
       },
@@ -1022,7 +1040,8 @@
         "enum": [
           "claude",
           "codex",
-          "copilot"
+          "copilot",
+          "gemini"
         ]
       },
       "ProviderDashboard": {

@@ -168,7 +168,7 @@ describe("SettingsPage", () => {
 			within(table)
 				.getAllByRole("columnheader")
 				.map((header) => header.textContent)
-		).toEqual(["Event", "Claude", "Codex", "Copilot"]);
+		).toEqual(["Event", "Claude", "Codex", "Copilot", "Gemini"]);
 		const triggerFailed = within(table).getByRole("row", { name: /Automatic trigger failed/ });
 		expect((within(triggerFailed).getByRole("switch", { name: "Automatic trigger failed — Claude" }) as HTMLInputElement).checked).toBe(true);
 		expect((within(triggerFailed).getByRole("switch", { name: "Automatic trigger failed — Codex" }) as HTMLInputElement).checked).toBe(false);
@@ -200,7 +200,9 @@ describe("SettingsPage", () => {
 
 		await expect
 			.poll(() => lastNotificationBody)
-			.toMatchObject({ events: { claude: { reset: false, longReset: false }, codex: { reset: false, longReset: true }, copilot: { longReset: true } } });
+			.toMatchObject({
+				events: { claude: { reset: false, longReset: false }, codex: { reset: false, longReset: true }, copilot: { longReset: true }, gemini: { longReset: true } },
+			});
 	});
 
 	it("shows the saved values when coming back to the page", async () => {

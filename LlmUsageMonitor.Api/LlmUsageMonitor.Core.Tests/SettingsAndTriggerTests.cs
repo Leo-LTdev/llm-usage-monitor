@@ -292,13 +292,15 @@ public sealed class TriggerServiceTests
 		exception.ProviderCode.ShouldBe(ProviderErrorCode.CliBusy);
 	}
 
-	[Fact]
-	public async Task A_monitored_only_provider_is_never_triggered()
+	[Theory]
+	[InlineData(Provider.Copilot)]
+	[InlineData(Provider.Gemini)]
+	public async Task A_monitored_only_provider_is_never_triggered(Provider provider)
 	{
 		var harness = new TestHarness();
 
-		var error = (await harness.Triggers.RequestManual(Provider.Copilot, Token)).ShouldFail().ShouldBeOfType<RequestInvalid>();
-		await harness.Triggers.Run(Provider.Copilot, "cycle", Token);
+		var error = (await harness.Triggers.RequestManual(provider, Token)).ShouldFail().ShouldBeOfType<RequestInvalid>();
+		await harness.Triggers.Run(provider, "cycle", Token);
 
 		error.ShouldNotBeNull();
 		harness.Runs.All.ShouldBeEmpty();
@@ -313,11 +315,11 @@ public sealed class TriggerServiceTests
 
 		var snapshot = await dashboard.GetDashboard(Token);
 
-		snapshot.Providers.Select(provider => provider.Provider).ShouldBe([Provider.Claude, Provider.Codex, Provider.Copilot]);
+		snapshot.Providers.Select(provider => provider.Provider).ShouldBe([Provider.Claude, Provider.Codex, Provider.Copilot, Provider.Gemini]);
 		snapshot.Providers[1].RunningTrigger.ShouldNotBeNull();
 		snapshot.Providers[0].PollIntervalMinutes.ShouldBe(3);
 		snapshot.Providers[2].PollIntervalMinutes.ShouldBe(PollingSettings.DefaultCopilotIntervalMinutes);
-		snapshot.Providers.Select(provider => provider.Triggerable).ShouldBe([true, true, false]);
+		snapshot.Providers.Select(provider => provider.Triggerable).ShouldBe([true, true, false, false]);
 		snapshot.Providers[2].AutoTriggerEnabled.ShouldBeFalse();
 		snapshot.RecentTriggerRuns.ShouldHaveSingleItem();
 		snapshot.ServiceUser.ShouldBe(Environment.UserName);

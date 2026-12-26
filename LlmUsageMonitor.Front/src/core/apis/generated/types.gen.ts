@@ -49,6 +49,7 @@ export type NotificationEventsByProvider = {
     claude: NotificationEvents;
     codex: NotificationEvents;
     copilot?: null | NotificationEvents;
+    gemini?: null | NotificationEvents;
 };
 
 export type NotificationKind = 'triggerFailed' | 'authExpired' | 'readFailed' | 'reset' | 'triggerSucceeded' | 'recovered' | 'authExpiring' | 'resetCreditSucceeded' | 'resetCreditFailed' | 'longReset';
@@ -81,6 +82,7 @@ export type PollingSettings = {
     claudeIntervalMinutes: number;
     codexIntervalMinutes: number;
     copilotIntervalMinutes?: number;
+    geminiIntervalMinutes?: number;
 };
 
 export type ProblemDetails = {
@@ -91,7 +93,7 @@ export type ProblemDetails = {
     instance?: null | string;
 };
 
-export type Provider = 'claude' | 'codex' | 'copilot';
+export type Provider = 'claude' | 'codex' | 'copilot' | 'gemini';
 
 export type ProviderDashboard = {
     provider: Provider;
@@ -321,7 +323,7 @@ export type GetHistoryData = {
     body?: never;
     path?: never;
     query?: {
-        provider?: 'claude' | 'codex' | 'copilot';
+        provider?: 'claude' | 'codex' | 'copilot' | 'gemini';
         windowId?: string;
         range?: string;
     };
@@ -349,7 +351,7 @@ export type GetHistoryResponse = GetHistoryResponses[keyof GetHistoryResponses];
 export type TriggerProviderData = {
     body?: never;
     path: {
-        provider: 'claude' | 'codex' | 'copilot';
+        provider: 'claude' | 'codex' | 'copilot' | 'gemini';
     };
     query?: never;
     url: '/api/providers/{provider}/trigger';
@@ -571,7 +573,7 @@ export type GetDashboardResponse = GetDashboardResponses[keyof GetDashboardRespo
 export type ConsumeResetCreditData = {
     body: ConsumeResetCreditRequest;
     path: {
-        provider: 'claude' | 'codex' | 'copilot';
+        provider: 'claude' | 'codex' | 'copilot' | 'gemini';
     };
     query?: never;
     url: '/api/providers/{provider}/reset-credits/consume';

@@ -46,6 +46,7 @@ describe("usage report", () => {
 			["claude", 80, 80 / 90],
 			["codex", 10, 10 / 90],
 			["copilot", 0, 0],
+			["gemini", 0, 0],
 		]);
 	});
 

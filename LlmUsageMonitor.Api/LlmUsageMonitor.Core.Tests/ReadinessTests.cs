@@ -20,6 +20,7 @@ public sealed class ReadinessTests
 		await harness.States.Save(new(Provider.Codex) { LastSuccessAt = Start.AddMinutes(5) }, Token);
 		// Read every 15 minutes: stale past 45, between the two checks below.
 		await harness.States.Save(new(Provider.Copilot) { LastSuccessAt = Start.AddMinutes(-33) }, Token);
+		await harness.States.Save(new(Provider.Gemini) { LastSuccessAt = Start.AddMinutes(-33) }, Token);
 
 		harness.Time.SetUtcNow(Start.AddMinutes(9));
 		(await check.CheckHealthAsync(new(), Token)).Status.ShouldBe(HealthStatus.Healthy);

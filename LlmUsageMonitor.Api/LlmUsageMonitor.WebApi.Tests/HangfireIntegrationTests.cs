@@ -30,6 +30,9 @@ public sealed class HangfireApiFactory : ApiFactory
 	/// <summary>Monitored only: a reader, no prompt runner.</summary>
 	public FakeProvider Copilot { get; } = new(Provider.Copilot);
 
+	/// <summary>Monitored only, as Copilot.</summary>
+	public FakeProvider Gemini { get; } = new(Provider.Gemini);
+
 	protected override bool HangfireEnabled => true;
 
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -46,6 +49,7 @@ public sealed class HangfireApiFactory : ApiFactory
 			}
 
 			services.AddSingleton<IUsageReader>(Copilot);
+			services.AddSingleton<IUsageReader>(Gemini);
 			services.RemoveAll<IClaudeSession>();
 			services.AddSingleton<IClaudeSession>(Claude);
 			services.RemoveAll<IModelPriceSource>();
@@ -79,6 +83,7 @@ public sealed class HangfireIntegrationTests(HangfireApiFactory factory) : IClas
 		recurring["poll-claude"].ShouldBe("*/3 * * * *");
 		recurring["poll-codex"].ShouldBe("*/3 * * * *");
 		recurring["poll-copilot"].ShouldBe("*/15 * * * *");
+		recurring["poll-gemini"].ShouldBe("*/15 * * * *");
 		recurring.ShouldContainKey("refresh-model-prices");
 		recurring.ShouldContainKey("purge-failed-jobs");
 		// The keep-alive of the Claude login is a scheduled job, four minutes before the token expiry.

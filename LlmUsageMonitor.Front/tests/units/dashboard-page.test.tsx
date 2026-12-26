@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
 import { DashboardPage } from "@pages/DashboardPage";
-import { apiUrl, claude, codex, copilot, dashboard, degradedClaude, hour, iso, run } from "./fixtures";
+import { apiUrl, claude, codex, copilot, dashboard, degradedClaude, gemini, hour, iso, run } from "./fixtures";
 import { mockApi, renderPage as render, testQueryClient } from "./render";
 
 const runningRun = run();
@@ -39,6 +39,18 @@ describe("DashboardPage", () => {
 		expect(within(card).getByText(/ahead of an even pace/)).toBeTruthy();
 		expect(within(card).queryByRole("button")).toBeNull();
 		expect(within(screen.getByRole("region", { name: "Quota timeline" })).queryByRole("region", { name: "Copilot windows" })).toBeNull();
+	});
+
+	it("shows the Gemini weekly limit without trigger", async () => {
+		server.use(http.get(`${apiUrl}/api/dashboard`, () => HttpResponse.json({ ...dashboard, providers: [claude, gemini] })));
+		renderPage();
+
+		const card = await screen.findByRole("region", { name: "Gemini" });
+		expect(within(card).getByText("Monitored only: no window to restart.")).toBeTruthy();
+		expect(within(card).queryByRole("button")).toBeNull();
+		const windows = within(screen.getByRole("region", { name: "Quota timeline" })).getByRole("region", { name: "Gemini windows" });
+		expect(within(windows).getByText("Weekly")).toBeTruthy();
+		expect(within(windows).getByText("100%")).toBeTruthy();
 	});
 
 	it("keeps the last valid values greyed out with the error and the raw detail", async () => {

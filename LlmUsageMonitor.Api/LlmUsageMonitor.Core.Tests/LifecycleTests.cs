@@ -33,8 +33,8 @@ public sealed class LifecycleTests
 		var interrupted = harness.Runs.All.ShouldHaveSingleItem();
 		interrupted.Status.ShouldBe(TriggerStatus.Failed);
 		interrupted.ErrorCode.ShouldBe(ProviderErrorCode.Interrupted.ToStoredCode());
-		harness.Scheduler.PollIntervals.ShouldBe(new Dictionary<Provider, int> { [Provider.Claude] = 3, [Provider.Codex] = 3, [Provider.Copilot] = 15 });
-		harness.Scheduler.EnqueuedPolls.ShouldBe([Provider.Claude, Provider.Codex, Provider.Copilot]);
+		harness.Scheduler.PollIntervals.ShouldBe(new Dictionary<Provider, int> { [Provider.Claude] = 3, [Provider.Codex] = 3, [Provider.Copilot] = 15, [Provider.Gemini] = 15 });
+		harness.Scheduler.EnqueuedPolls.ShouldBe([Provider.Claude, Provider.Codex, Provider.Copilot, Provider.Gemini]);
 		harness.Scheduler.PriceRefreshScheduled.ShouldBeTrue();
 		harness.Scheduler.JobPurgeScheduled.ShouldBeTrue();
 		// No price yet: they are downloaded at once instead of waiting for the daily refresh.
@@ -44,7 +44,7 @@ public sealed class LifecycleTests
 	[Fact]
 	public async Task A_disabled_provider_is_neither_read_nor_shown_nor_counted_in_the_readiness()
 	{
-		var harness = new TestHarness(true, Provider.Copilot);
+		var harness = new TestHarness(true, Provider.Copilot, Provider.Gemini);
 
 		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, new InMemoryPrices(), harness.States, harness.Scheduler, harness.AppConfig, NullLogger<AppInitializer>.Instance).StartAsync(Token);
 		await harness.Settings.UpdatePolling(new(5, 5, 30), Token);

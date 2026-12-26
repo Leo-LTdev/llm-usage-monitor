@@ -47,6 +47,7 @@ public sealed partial class SettingsService(
 		ValidateInterval(errors, "claudeIntervalMinutes", polling.ClaudeIntervalMinutes);
 		ValidateInterval(errors, "codexIntervalMinutes", polling.CodexIntervalMinutes);
 		ValidateInterval(errors, "copilotIntervalMinutes", polling.CopilotIntervalMinutes);
+		ValidateInterval(errors, "geminiIntervalMinutes", polling.GeminiIntervalMinutes);
 		if (errors.Count > 0) return new RequestInvalid(errors);
 
 		await Get(cancellationToken);

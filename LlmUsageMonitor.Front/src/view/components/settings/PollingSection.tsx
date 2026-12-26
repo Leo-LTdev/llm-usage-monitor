@@ -10,8 +10,14 @@ import { SaveBar, SettingsSection, useDraft } from "./SettingsSection";
 
 const intervals = [1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60];
 const intervalLabel = (minutes: number) => `${minutes} min`;
-const defaultCopilotInterval = 15;
-const intervalField = { claude: "claudeIntervalMinutes", codex: "codexIntervalMinutes", copilot: "copilotIntervalMinutes" } as const;
+/** The server default of Copilot and Gemini, absent from older settings. */
+const defaultSlowInterval = 15;
+const intervalField = {
+	claude: "claudeIntervalMinutes",
+	codex: "codexIntervalMinutes",
+	copilot: "copilotIntervalMinutes",
+	gemini: "geminiIntervalMinutes",
+} as const;
 
 export function PollingSection({ settings }: { settings: PollingSettings }) {
 	const queryClient = useQueryClient();
@@ -37,7 +43,8 @@ export function PollingSection({ settings }: { settings: PollingSettings }) {
 		const local = collect({
 			claudeIntervalMinutes: validateInterval(values.claudeIntervalMinutes),
 			codexIntervalMinutes: validateInterval(values.codexIntervalMinutes),
-			copilotIntervalMinutes: validateInterval(values.copilotIntervalMinutes ?? defaultCopilotInterval),
+			copilotIntervalMinutes: validateInterval(values.copilotIntervalMinutes ?? defaultSlowInterval),
+			geminiIntervalMinutes: validateInterval(values.geminiIntervalMinutes ?? defaultSlowInterval),
 		});
 		setErrors(local);
 		if (Object.keys(local).length === 0) save.mutate({ body: values });
@@ -76,7 +83,7 @@ export function PollingSection({ settings }: { settings: PollingSettings }) {
 										options={intervals}
 										slotProps={{ listbox: { sx: { maxHeight: "min(480px, 50vh)" } } }}
 										getOptionLabel={intervalLabel}
-										value={values[field] ?? defaultCopilotInterval}
+										value={values[field] ?? defaultSlowInterval}
 										onChange={(_, minutes) => setValues({ ...values, [field]: minutes })}
 										renderInput={(params) => (
 											<TextField

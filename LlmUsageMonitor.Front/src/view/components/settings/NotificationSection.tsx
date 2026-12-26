@@ -25,7 +25,7 @@ type NotificationForm = Pick<NotificationSettingsView, "url" | "readFailureThres
 	events: Record<Provider, NotificationEvents>;
 };
 
-/** The server defaults, for the Copilot events of settings saved before Copilot. */
+/** The server defaults, for the Copilot and Gemini events of settings saved before them. */
 const defaultEvents: NotificationEvents = {
 	triggerFailed: true,
 	authExpired: true,
@@ -38,9 +38,9 @@ const defaultEvents: NotificationEvents = {
 	resetCreditFailed: true,
 };
 
-/** Copilot is monitored only: it is never triggered, has no earned resets and no 5 h window. */
+/** Copilot and Gemini are monitored only: never triggered, without earned resets nor 5 h window. */
 const appliesTo = (event: keyof NotificationEvents, provider: Provider) =>
-	provider !== "copilot" || !["reset", "triggerFailed", "triggerSucceeded", "resetCreditSucceeded", "resetCreditFailed"].includes(event);
+	(provider !== "copilot" && provider !== "gemini") || !["reset", "triggerFailed", "triggerSucceeded", "resetCreditSucceeded", "resetCreditFailed"].includes(event);
 
 /** Settings saved before the weekly reset event notify it, as the server does. */
 const withDefaults = (events: NotificationEvents): NotificationEvents => ({ ...events, longReset: events.longReset ?? true });
@@ -66,6 +66,7 @@ export function NotificationSection({ settings }: { settings: NotificationSettin
 			claude: withDefaults(settings.events.claude),
 			codex: withDefaults(settings.events.codex),
 			copilot: withDefaults(settings.events.copilot ?? defaultEvents),
+			gemini: withDefaults(settings.events.gemini ?? defaultEvents),
 		},
 		readFailureThreshold: settings.readFailureThreshold,
 		credentialExpiryAlertDays: settings.credentialExpiryAlertDays,
