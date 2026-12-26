@@ -9,8 +9,8 @@ using LlmUsageMonitor.Adapters.Codex;
 using LlmUsageMonitor.Adapters.Copilot;
 using LlmUsageMonitor.Adapters.Hangfire;
 using LlmUsageMonitor.Adapters.LiteLlm;
-using LlmUsageMonitor.Adapters.MongoDB;
 using LlmUsageMonitor.Adapters.Ntfy;
+using LlmUsageMonitor.Adapters.Sqlite;
 using LlmUsageMonitor.Authorization;
 using LlmUsageMonitor.Core;
 using LlmUsageMonitor.Hosting;
@@ -28,7 +28,7 @@ builder.AddProductionHosting();
 builder.AddElyspioTelemetry(options => options.Tracing = tracing => tracing.AddHangfireInstrumentation());
 
 builder.AddModule<CoreModule>();
-builder.AddModule<MongoAdapterModule>();
+builder.AddModule<SqliteAdapterModule>();
 builder.AddModule<ClaudeAdapterModule>();
 builder.AddModule<CodexAdapterModule>();
 builder.AddModule<CopilotAdapterModule>();

@@ -12,7 +12,6 @@
         <!-- Prerelease, accepted: the Keycloak integration of Aspire only ships as preview, aligned on the Aspire version. It
              runs the development identity provider of the AppHost and never reaches the deployed artifact. -->
         <PackageReference Include="Aspire.Hosting.Keycloak" Version="17.0.2-preview.1.26615.6"/>
-        <PackageReference Include="Aspire.Hosting.MongoDB" Version="17.0.2"/>
         <!-- Transitive (Aspire.Hosting 17.0.2 brings 18.1.0): pinned for GHSA-r5w3-c3gf-w53h. -->
         <PackageReference Include="YamlDotNet" Version="18.1.2"/>
     </ItemGroup>

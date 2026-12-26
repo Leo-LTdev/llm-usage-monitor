@@ -10,14 +10,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using MongoDB.Driver;
-using Testcontainers.MongoDb;
 using Xunit;
 
 namespace LlmUsageMonitor.WebApi.Tests;
 
 /// <summary>
-///     Hosts the API on a real MongoDB, without Hangfire unless a derived factory enables it (jobs are recorded, never run) and
+///     Hosts the API on a real SQLite file, without Hangfire unless a derived factory enables it (jobs are recorded, never run) and
 ///     with a local signing key in place of Keycloak, so tests issue their own access tokens.
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
@@ -31,7 +29,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
 	private static readonly RsaSecurityKey SigningKey = new(RSA.Create(2048)) { KeyId = "test" };
 
-	private readonly MongoDbContainer _mongo = new MongoDbBuilder("mongo:8.0").Build();
+	private readonly string _dataDirectory = Directory.CreateTempSubdirectory("llm-usage-monitor-data-").FullName;
 
 	public RecordingScheduler Scheduler { get; } = new();
 
@@ -53,13 +51,12 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 		Directory.CreateDirectory(Path.Combine(WebRoot, "assets"));
 		await File.WriteAllTextAsync(Path.Combine(WebRoot, "index.html"), IndexMarker);
 		await File.WriteAllTextAsync(Path.Combine(WebRoot, AssetPath.TrimStart('/')), "export const marker = 1;");
-		await _mongo.StartAsync();
 	}
 
 	public override async ValueTask DisposeAsync()
 	{
 		await base.DisposeAsync();
-		await _mongo.DisposeAsync();
+		Directory.Delete(_dataDirectory, true);
 		if (Directory.Exists(WebRoot))
 		{
 			Directory.Delete(WebRoot, true);
@@ -68,11 +65,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
-		var connectionString = new MongoUrlBuilder(_mongo.GetConnectionString()) { DatabaseName = "llm-usage-monitor", AuthenticationSource = "admin" }.ToMongoUrl().Url;
-
 		builder.UseEnvironment(EnvironmentName);
 		builder.UseWebRoot(WebRoot);
-		builder.UseSetting("ConnectionStrings:MongoDB", connectionString);
+		builder.UseSetting("ConnectionStrings:Sqlite", $"Data Source={Path.Combine(_dataDirectory, "test.db")}");
 		builder.UseSetting("Hangfire:Enabled", HangfireEnabled ? "true" : "false");
 		builder.UseSetting("Oidc:Authority", Issuer);
 		builder.UseSetting("Oidc:ClientId", ClientId);

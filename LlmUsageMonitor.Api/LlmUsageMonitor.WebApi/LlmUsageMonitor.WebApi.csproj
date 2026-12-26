@@ -38,8 +38,8 @@
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.Copilot\LlmUsageMonitor.Adapters.Copilot.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.Hangfire\LlmUsageMonitor.Adapters.Hangfire.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.LiteLlm\LlmUsageMonitor.Adapters.LiteLlm.csproj"/>
-        <ProjectReference Include="..\LlmUsageMonitor.Adapters.MongoDB\LlmUsageMonitor.Adapters.MongoDB.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Adapters.Ntfy\LlmUsageMonitor.Adapters.Ntfy.csproj"/>
+        <ProjectReference Include="..\LlmUsageMonitor.Adapters.Sqlite\LlmUsageMonitor.Adapters.Sqlite.csproj"/>
         <ProjectReference Include="..\LlmUsageMonitor.Core\LlmUsageMonitor.Core.csproj"/>
     </ItemGroup>
 

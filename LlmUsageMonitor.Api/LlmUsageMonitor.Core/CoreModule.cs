@@ -33,7 +33,7 @@ public sealed class CoreModule : IModule
 			.AddCheck<JobServerHealthCheck>("jobs", tags: [HealthCheckTags.Ready], timeout: TimeSpan.FromSeconds(5))
 			.AddCheck<PollingHealthCheck>("polling", tags: [HealthCheckTags.Ready], timeout: TimeSpan.FromSeconds(5));
 
-		// The build-time OpenAPI generation starts the host: it must not reach MongoDB nor schedule jobs.
+		// The build-time OpenAPI generation starts the host: it must not create the database nor schedule jobs.
 		if (!OpenApiGeneration.IsRunning)
 		{
 			services.AddHostedService<AppInitializer>();

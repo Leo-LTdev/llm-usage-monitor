@@ -31,7 +31,7 @@ public sealed class HealthEndpointTests(ApiFactory factory) : IClassFixture<ApiF
 	}
 
 	[Fact]
-	public async Task Readiness_is_healthy_with_mongo_a_beating_job_server_and_recent_readings()
+	public async Task Readiness_is_healthy_with_the_database_a_beating_job_server_and_recent_readings()
 	{
 		await SetLastSuccess(Provider.Claude, TimeSpan.FromMinutes(1));
 		await SetLastSuccess(Provider.Codex, TimeSpan.FromMinutes(2));

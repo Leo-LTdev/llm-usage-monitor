@@ -23,7 +23,7 @@ public sealed class SettingsFileTests : IDisposable
 	{
 		var appsettings = WriteJson("appsettings.json", """{ "Oidc": { "Authority": "appsettings", "ClientId": "appsettings" }, "App": { "PublicUrl": "appsettings" }, "Urls": "appsettings" }""");
 		var production = WriteJson("appsettings.Production.json",
-			"""{ "Oidc": { "Authority": "file", "ClientId": "file" }, "App": { "PublicUrl": "file" }, "Urls": "file", "ConnectionStrings": { "MongoDB": "file" } }""");
+			"""{ "Oidc": { "Authority": "file", "ClientId": "file" }, "App": { "PublicUrl": "file" }, "Urls": "file", "ConnectionStrings": { "Sqlite": "file" } }""");
 		Environment.SetEnvironmentVariable($"{EnvironmentPrefix}Oidc__Authority", "environment");
 		var configuration = new ConfigurationManager();
 		configuration.AddJsonFile(appsettings);
@@ -32,7 +32,7 @@ public sealed class SettingsFileTests : IDisposable
 
 		ProductionHosting.AddSettingsFile(configuration, production);
 
-		configuration["ConnectionStrings:MongoDB"].ShouldBe("file");
+		configuration["ConnectionStrings:Sqlite"].ShouldBe("file");
 		configuration["Oidc:ClientId"].ShouldBe("file");
 		configuration["Urls"].ShouldBe("file");
 		configuration["Oidc:Authority"].ShouldBe("environment");

@@ -33,10 +33,6 @@ const int frontPort = 3000;
 var keycloakPort = SelectAvailablePort(8000, 8999, reservedPorts);
 var apiPort = SelectAvailablePort(7000, 7999, reservedPorts);
 
-var mongo = builder.AddMongoDB("mongo")
-	.WithDataVolume("llm-usage-monitor-mongo");
-var mongoDatabase = mongo.AddDatabase("llm-usage-monitor");
-
 // Development identity provider. No data volume: the realm is imported again on every run. Admin console: admin/admin.
 var keycloakAdminUsername = builder.AddParameter("keycloak-admin-username", "admin", secret: false, publishValueAsDefault: true);
 var keycloakAdminPassword = builder.AddParameter("keycloak-admin-password", "admin", secret: false, publishValueAsDefault: true);
@@ -48,8 +44,6 @@ const string oidcClientId = "i-llm-usage-monitor";
 
 var api = builder.AddDotnetProject("api", "../LlmUsageMonitor.Api/LlmUsageMonitor.WebApi/LlmUsageMonitor.WebApi.csproj")
 	.WithEndpoint("https", annotation => annotation.Port = apiPort)
-	.WithReference(mongoDatabase, "MongoDB")
-	.WaitFor(mongoDatabase)
 	.WaitFor(keycloak)
 	.WithEnvironment("Oidc__Authority", oidcAuthority)
 	.WithEnvironment("Oidc__ClientId", oidcClientId)

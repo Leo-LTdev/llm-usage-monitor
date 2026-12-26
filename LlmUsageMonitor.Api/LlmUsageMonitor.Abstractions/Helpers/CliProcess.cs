@@ -99,7 +99,7 @@ public static partial class CliProcess
 
 	/// <summary>
 	///     The variables of the service that a CLI, and the MCP servers it starts, never needs: the configuration keys
-	///     (<c>ConnectionStrings__MongoDB</c>), the database, the GitHub tokens read by the Copilot adapter and whatever is named
+	///     (<c>ConnectionStrings__Sqlite</c>), the database, the GitHub tokens read by the Copilot adapter and whatever is named
 	///     like a secret or a token. The variables of the CLIs themselves are kept.
 	/// </summary>
 	public static bool IsServiceSecret(string variable)

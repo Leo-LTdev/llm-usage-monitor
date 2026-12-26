@@ -32,7 +32,7 @@ public static class HangfireDashboardAuthentication
 
 	public static AuthenticationBuilder AddHangfireDashboardSignIn(this AuthenticationBuilder builder)
 	{
-		// The shared key ring is stored in clear in MongoDB: a reader of the database, or of a dump, could write itself an
+		// The shared key ring is stored in clear in the database: a reader of the database, or of a dump, could write itself an
 		// administrator cookie. These keys never leave the process; a restart only asks for a new sign-in.
 		var cookieKeys = new EphemeralDataProtectionProvider();
 

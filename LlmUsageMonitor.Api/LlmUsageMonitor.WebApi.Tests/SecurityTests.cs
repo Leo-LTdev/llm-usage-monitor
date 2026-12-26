@@ -10,8 +10,7 @@ using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using MongoDB.Bson;
-using MongoDB.Driver;
+using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
@@ -131,7 +130,7 @@ public sealed class SecurityHeadersTests(ProductionApiFactory factory) : IClassF
 public sealed class HangfireCookieForgeryTests(HangfireDashboardApiFactory factory) : IClassFixture<HangfireDashboardApiFactory>
 {
 	/// <summary>
-	///     The Data Protection keys are stored in clear in MongoDB: whoever reads the database, or a dump, must not be able to
+	///     The Data Protection keys are stored in clear in the database: whoever reads the database, or a dump, must not be able to
 	///     write itself an administrator cookie.
 	/// </summary>
 	[Fact]
@@ -140,11 +139,11 @@ public sealed class HangfireCookieForgeryTests(HangfireDashboardApiFactory facto
 		var token = TestContext.Current.CancellationToken;
 		// The key ring is created on the first use.
 		factory.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("warm-up").Protect("x");
-		var keys = await factory.Services.GetRequiredService<IMongoDatabase>().GetCollection<BsonDocument>("dataProtectionKeys").Find(new BsonDocument()).ToListAsync(token);
+		var keys = factory.Services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.XmlRepository!.GetAllElements();
 		keys.ShouldNotBeEmpty();
 
 		using var client = factory.CreateDashboardClient(null);
-		client.DefaultRequestHeaders.Add("Cookie", $"{HangfireDashboardAuthentication.CookieName}={ForgeCookie(keys.Select(key => XElement.Parse(key["xml"].AsString)).ToList())}");
+		client.DefaultRequestHeaders.Add("Cookie", $"{HangfireDashboardAuthentication.CookieName}={ForgeCookie(keys)}");
 		var response = await client.GetAsync("/hangfire", token);
 
 		response.StatusCode.ShouldBe(HttpStatusCode.Redirect);

@@ -18,7 +18,7 @@ using Xunit;
 namespace LlmUsageMonitor.WebApi.Tests;
 
 /// <summary>
-///     The API with the real Hangfire: storage in MongoDB and a job server running the jobs. Only the provider adapters are
+///     The API with the real Hangfire: jobs in memory and a job server running the jobs. Only the provider adapters are
 ///     fakes, so no job ever reaches a real account.
 /// </summary>
 public sealed class HangfireApiFactory : ApiFactory
