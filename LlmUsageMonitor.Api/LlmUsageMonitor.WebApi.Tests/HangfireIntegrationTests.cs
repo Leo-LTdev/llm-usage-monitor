@@ -98,7 +98,9 @@ public sealed class HangfireIntegrationTests(HangfireApiFactory factory) : IClas
 	{
 		using var client = factory.CreateAdminClient();
 
-		var accepted = await client.PostAsync("/api/providers/codex/trigger", null, Token);
+		// 409 while the first reading, queued at start, holds the provider.
+		HttpResponseMessage accepted = null!;
+		await Eventually(async () => (accepted = await client.PostAsync("/api/providers/codex/trigger", null, Token)).StatusCode != HttpStatusCode.Conflict);
 		accepted.StatusCode.ShouldBe(HttpStatusCode.Accepted);
 		var id = (await accepted.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetString();
 
