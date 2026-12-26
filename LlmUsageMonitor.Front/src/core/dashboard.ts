@@ -51,7 +51,12 @@ const windowLabels: Record<string, string> = {
 	seven_day_sonnet: "Weekly · Sonnet",
 	[fableWindowId]: "Weekly · Fable only",
 	[premiumWindowId]: "Monthly · AI credits",
+	// The history has no duration to name it by.
+	"gemini-weekly": "Weekly",
 };
+
+/** The default 25 px are too short for the font of the site: the chart then drops every label of the axis. */
+export const timeAxisHeight = 32;
 
 /** Known Claude windows by id; the others (Codex slots) by duration. */
 export function windowLabel(window: Pick<UsageWindow, "id" | "windowDurationMinutes">): string {

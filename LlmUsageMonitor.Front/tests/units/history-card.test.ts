@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
+import { windowLabel } from "@/core/dashboard";
 import type { UsageHistory } from "@/core/apis/generated/types.gen";
 import { customPeriod, describeChart, toChart } from "@components/dashboard/HistoryCard";
 import { describeUsageChart } from "@components/usage/UsageChart";
 
 describe("history chart", () => {
+	it("names the Gemini window without its duration, unknown to the history", () => {
+		expect(windowLabel({ id: "gemini-weekly", windowDurationMinutes: null })).toBe("Weekly");
+	});
+
 	it("includes both days of a custom period and refuses missing or reversed dates", () => {
 		expect(customPeriod("2026-03-01", "2026-03-02")).toEqual({ from: new Date(2026, 2, 1).toISOString(), to: new Date(2026, 2, 3).toISOString() });
 		expect(customPeriod("2026-03-02", "2026-03-01")).toBeNull();

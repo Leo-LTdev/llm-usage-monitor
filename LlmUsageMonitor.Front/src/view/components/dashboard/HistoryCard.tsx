@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getHistoryOptions } from "@/core/apis/generated/@tanstack/react-query.gen";
 import type { UsageHistory } from "@/core/apis/generated/types.gen";
-import { providerColor, providerLabel, windowColor, windowLabel } from "@/core/dashboard";
+import { providerColor, providerLabel, timeAxisHeight, windowColor, windowLabel } from "@/core/dashboard";
 import { fmtDate, fmtDayLabel, fmtHour, fmtPercent } from "@/core/format";
 import { QueryError } from "@components/QueryError";
 import { useNow } from "@hooks/useNow";
@@ -97,6 +97,7 @@ export const HistoryCard = ({ durations }: { durations: Record<string, number | 
 		() => [
 			{
 				scaleType: "time" as const,
+				height: timeAxisHeight,
 				data: chart?.times ?? [],
 				valueFormatter: (date: Date) => (span <= dayMs ? fmtHour(date) : span <= 7 * dayMs ? `${fmtDayLabel(date, now)} ${fmtHour(date)}` : fmtDate(date)),
 			},

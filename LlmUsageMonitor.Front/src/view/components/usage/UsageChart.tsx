@@ -1,7 +1,7 @@
 import { Box, Paper, Typography } from "@mui/material";
 import { LineChart } from "@mui/x-charts/LineChart";
 import type { TokenUsageStep } from "@/core/apis/generated/types.gen";
-import { providerColor, providerLabel, providers } from "@/core/dashboard";
+import { providerColor, providerLabel, providers, timeAxisHeight } from "@/core/dashboard";
 import { fmtHour, locale } from "@/core/format";
 import { type ChartPoint, fmtMetric, type UsageMetric } from "@/core/usage";
 import { visuallyHidden } from "@/view/theme";
@@ -40,6 +40,7 @@ export const UsageChart = ({ points, step, metric }: { points: ChartPoint[]; ste
 				xAxis={[
 					{
 						scaleType: "time",
+						height: timeAxisHeight,
 						data: points.map((point) => new Date(point.start)),
 						valueFormatter: (date: Date) => (step === "hour" ? fmtHour(date) : dayFormat.format(date)),
 					},
