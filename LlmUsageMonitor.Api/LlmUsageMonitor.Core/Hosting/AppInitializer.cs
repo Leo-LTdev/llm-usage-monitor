@@ -1,9 +1,11 @@
+using LlmUsageMonitor.Abstractions.Configurations;
 using LlmUsageMonitor.Abstractions.Data;
 using LlmUsageMonitor.Abstractions.Interfaces.Adapters;
 using LlmUsageMonitor.Abstractions.Interfaces.Repositories;
 using LlmUsageMonitor.Abstractions.Interfaces.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace LlmUsageMonitor.Core.Hosting;
 
@@ -17,6 +19,7 @@ public sealed class AppInitializer(
 	IModelPriceRepository prices,
 	IProviderStateRepository states,
 	IJobScheduler scheduler,
+	IOptions<AppConfig> appConfig,
 	ILogger<AppInitializer> logger) : IHostedService
 {
 	public async Task StartAsync(CancellationToken cancellationToken)
@@ -31,7 +34,7 @@ public sealed class AppInitializer(
 			logger.LogWarning("{Count} trigger runs were interrupted by the previous process", interrupted);
 		}
 
-		foreach (var provider in Enum.GetValues<Provider>())
+		foreach (var provider in appConfig.Value.Providers)
 		{
 			// The scheduled jobs ended with the previous process: forgotten here, the first reading schedules them again.
 			var state = await states.Get(provider, cancellationToken);

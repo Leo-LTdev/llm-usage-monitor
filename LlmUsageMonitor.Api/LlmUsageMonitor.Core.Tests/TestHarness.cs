@@ -18,7 +18,7 @@ internal sealed class TestHarness
 {
 	public static readonly DateTimeOffset Start = new(2026, 9, 14, 12, 0, 0, TimeSpan.Zero);
 
-	public TestHarness(bool autoTriggerEnabled = true)
+	public TestHarness(bool autoTriggerEnabled = true, params Provider[] disabledProviders)
 	{
 		Locks = new(Time);
 		var defaults = AppSettings.CreateDefault(autoTriggerEnabled);
@@ -31,9 +31,9 @@ internal sealed class TestHarness
 			}
 		};
 
-		var appConfig = Options.Create(new AppConfig { PublicUrl = "https://monitor.test", AutoTriggerEnabledByDefault = autoTriggerEnabled });
-		Settings = new(SettingsRepository, States, Scheduler, Protector, Locks, appConfig, NullLogger<SettingsService>.Instance);
-		Notifications = new(Sender, SettingsRepository, Settings, Protector, appConfig, Time, NullLogger<NotificationService>.Instance);
+		AppConfig = Options.Create(new AppConfig { PublicUrl = "https://monitor.test", AutoTriggerEnabledByDefault = autoTriggerEnabled, DisabledProviders = disabledProviders });
+		Settings = new(SettingsRepository, States, Scheduler, Protector, Locks, AppConfig, NullLogger<SettingsService>.Instance);
+		Notifications = new(Sender, SettingsRepository, Settings, Protector, AppConfig, Time, NullLogger<NotificationService>.Instance);
 		Health = new(Notifications);
 		Triggers = new([ClaudeRunner, CodexRunner], Runs, Locks, Settings, Notifications, Scheduler, Time, NullLogger<TriggerService>.Instance);
 		KeepAlive = new(Session, Locks, States, Settings, Health, Scheduler, Time, NullLogger<ClaudeKeepAlive>.Instance);
@@ -58,6 +58,7 @@ internal sealed class TestHarness
 	public ReversibleProtector Protector { get; } = new();
 	public ProviderLocks Locks { get; }
 
+	public IOptions<AppConfig> AppConfig { get; }
 	public SettingsService Settings { get; }
 	public NotificationService Notifications { get; }
 	public HealthTracker Health { get; }

@@ -309,7 +309,7 @@ public sealed class TriggerServiceTests
 	{
 		var harness = new TestHarness();
 		(await harness.Triggers.RequestManual(Provider.Codex, Token)).ShouldSucceed();
-		var dashboard = new DashboardService(harness.States, harness.Runs, harness.Settings, harness.Time, harness.CreditRuns);
+		var dashboard = new DashboardService(harness.States, harness.Runs, harness.Settings, harness.Time, harness.CreditRuns, harness.AppConfig);
 
 		var snapshot = await dashboard.GetDashboard(Token);
 

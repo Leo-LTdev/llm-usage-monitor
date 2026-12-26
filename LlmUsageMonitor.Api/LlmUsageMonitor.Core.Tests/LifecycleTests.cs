@@ -1,7 +1,10 @@
 using LlmUsageMonitor.Abstractions.Data;
 using LlmUsageMonitor.Abstractions.Exceptions;
 using LlmUsageMonitor.Abstractions.Interfaces.Adapters;
+using LlmUsageMonitor.Core.Health;
 using LlmUsageMonitor.Core.Hosting;
+using LlmUsageMonitor.Core.Services;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
 using Xunit;
@@ -24,7 +27,7 @@ public sealed class LifecycleTests
 		var storage = new RecordingStorage();
 		var prices = new InMemoryPrices();
 
-		await new AppInitializer(storage, harness.Settings, harness.Triggers, prices, harness.States, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
+		await new AppInitializer(storage, harness.Settings, harness.Triggers, prices, harness.States, harness.Scheduler, harness.AppConfig, NullLogger<AppInitializer>.Instance).StartAsync(Token);
 
 		storage.Initialized.ShouldBeTrue();
 		var interrupted = harness.Runs.All.ShouldHaveSingleItem();
@@ -39,6 +42,22 @@ public sealed class LifecycleTests
 	}
 
 	[Fact]
+	public async Task A_disabled_provider_is_neither_read_nor_shown_nor_counted_in_the_readiness()
+	{
+		var harness = new TestHarness(true, Provider.Copilot);
+
+		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, new InMemoryPrices(), harness.States, harness.Scheduler, harness.AppConfig, NullLogger<AppInitializer>.Instance).StartAsync(Token);
+		await harness.Settings.UpdatePolling(new(5, 5, 30), Token);
+
+		harness.Scheduler.EnqueuedPolls.ShouldBe([Provider.Claude, Provider.Codex]);
+		harness.Scheduler.PollIntervals.Keys.ShouldBe([Provider.Claude, Provider.Codex]);
+		var dashboard = await new DashboardService(harness.States, harness.Runs, harness.Settings, harness.Time, harness.CreditRuns, harness.AppConfig).GetDashboard(Token);
+		dashboard.Providers.Select(provider => provider.Provider).ShouldBe([Provider.Claude, Provider.Codex]);
+		foreach (var provider in new[] { Provider.Claude, Provider.Codex }) await harness.States.Save(new(provider) { LastSuccessAt = Start }, Token);
+		(await new PollingHealthCheck(harness.States, harness.Settings, harness.AppConfig, harness.Time).CheckHealthAsync(new(), Token)).Status.ShouldBe(HealthStatus.Healthy);
+	}
+
+	[Fact]
 	public async Task The_jobs_lost_with_the_previous_process_are_scheduled_again_by_the_first_reading()
 	{
 		var harness = new TestHarness();
@@ -48,7 +67,7 @@ public sealed class LifecycleTests
 		before.PendingResetCheck.ShouldNotBeNull();
 		before.KeepAlive.ShouldNotBeNull();
 
-		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, new InMemoryPrices(), harness.States, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
+		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, new InMemoryPrices(), harness.States, harness.Scheduler, harness.AppConfig, NullLogger<AppInitializer>.Instance).StartAsync(Token);
 		harness.States.Stored[Provider.Claude].ShouldBe(before with { PendingResetCheck = null, KeepAlive = null });
 		await harness.Monitor.Poll(Provider.Claude, Token);
 
@@ -67,7 +86,7 @@ public sealed class LifecycleTests
 		var prices = new InMemoryPrices();
 		await prices.Save([new("claude-sonnet-4", 3, 15, null, null)], Token);
 
-		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, prices, harness.States, harness.Scheduler, NullLogger<AppInitializer>.Instance).StartAsync(Token);
+		await new AppInitializer(new RecordingStorage(), harness.Settings, harness.Triggers, prices, harness.States, harness.Scheduler, harness.AppConfig, NullLogger<AppInitializer>.Instance).StartAsync(Token);
 
 		harness.Scheduler.EnqueuedPriceRefreshes.ShouldBe(0);
 		harness.Scheduler.PriceRefreshScheduled.ShouldBeTrue();

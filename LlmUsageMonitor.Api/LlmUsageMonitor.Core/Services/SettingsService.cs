@@ -51,7 +51,7 @@ public sealed partial class SettingsService(
 
 		await Get(cancellationToken);
 		await repository.SavePolling(polling, cancellationToken);
-		foreach (var provider in Enum.GetValues<Provider>()) scheduler.SetPollInterval(provider, polling.For(provider));
+		foreach (var provider in appConfig.Value.Providers) scheduler.SetPollInterval(provider, polling.For(provider));
 		return polling;
 	}
 
@@ -88,7 +88,7 @@ public sealed partial class SettingsService(
 
 		await Get(cancellationToken);
 		await repository.SaveResetCredits(settings, cancellationToken);
-		foreach (var provider in Enum.GetValues<Provider>()) scheduler.EnqueuePoll(provider);
+		foreach (var provider in appConfig.Value.Providers) scheduler.EnqueuePoll(provider);
 		return settings;
 	}
 

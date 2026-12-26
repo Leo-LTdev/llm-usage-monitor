@@ -15,7 +15,7 @@ public sealed class ReadinessTests
 	public async Task Readings_older_than_three_intervals_degrade_then_fail_the_readiness()
 	{
 		var harness = new TestHarness();
-		var check = new PollingHealthCheck(harness.States, harness.Settings, harness.Time);
+		var check = new PollingHealthCheck(harness.States, harness.Settings, harness.AppConfig, harness.Time);
 		await harness.States.Save(new(Provider.Claude) { LastSuccessAt = Start }, Token);
 		await harness.States.Save(new(Provider.Codex) { LastSuccessAt = Start.AddMinutes(5) }, Token);
 		// Read every 15 minutes: stale past 45, between the two checks below.

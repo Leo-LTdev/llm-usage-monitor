@@ -1,7 +1,9 @@
+using LlmUsageMonitor.Abstractions.Configurations;
 using LlmUsageMonitor.Abstractions.Data;
 using LlmUsageMonitor.Abstractions.Interfaces.Repositories;
 using LlmUsageMonitor.Abstractions.Interfaces.Services;
 using LlmUsageMonitor.Core.Rules;
+using Microsoft.Extensions.Options;
 
 namespace LlmUsageMonitor.Core.Services;
 
@@ -9,7 +11,7 @@ public sealed class DashboardService(
 	IProviderStateRepository states,
 	ITriggerRunRepository runs,
 	ISettingsService settingsService,
-	TimeProvider time, IResetCreditRunRepository creditRuns) : IDashboardService
+	TimeProvider time, IResetCreditRunRepository creditRuns, IOptions<AppConfig> appConfig) : IDashboardService
 {
 	public const int RecentTriggerCount = 10;
 
@@ -19,7 +21,7 @@ public sealed class DashboardService(
 		var now = time.GetUtcNow();
 
 		var providers = new List<ProviderDashboard>();
-		foreach (var provider in Enum.GetValues<Provider>())
+		foreach (var provider in appConfig.Value.Providers)
 		{
 			var state = await states.Get(provider, cancellationToken);
 			var running = await runs.GetRunning(provider, cancellationToken);

@@ -1,8 +1,10 @@
+using LlmUsageMonitor.Abstractions.Configurations;
 using LlmUsageMonitor.Abstractions.Data;
 using LlmUsageMonitor.Abstractions.Interfaces.Adapters;
 using LlmUsageMonitor.Abstractions.Interfaces.Repositories;
 using LlmUsageMonitor.Abstractions.Interfaces.Services;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 
 namespace LlmUsageMonitor.Core.Health;
 
@@ -31,7 +33,7 @@ public sealed class JobServerHealthCheck(IJobServerMonitor monitor, TimeProvider
 ///     Readiness: each provider had a successful reading within three poll intervals. One stale provider is degraded (its
 ///     own failures are already notified); all of them stale means the polls no longer run.
 /// </summary>
-public sealed class PollingHealthCheck(IProviderStateRepository states, ISettingsService settingsService, TimeProvider time) : IHealthCheck
+public sealed class PollingHealthCheck(IProviderStateRepository states, ISettingsService settingsService, IOptions<AppConfig> appConfig, TimeProvider time) : IHealthCheck
 {
 	public const int MaxMissedIntervals = 3;
 
@@ -40,7 +42,8 @@ public sealed class PollingHealthCheck(IProviderStateRepository states, ISetting
 		var settings = await settingsService.Get(cancellationToken);
 		var now = time.GetUtcNow();
 		var stale = new List<Provider>();
-		foreach (var provider in Enum.GetValues<Provider>())
+		var providers = appConfig.Value.Providers.ToList();
+		foreach (var provider in providers)
 		{
 			if (IsStale(await states.Get(provider, cancellationToken), settings.Polling.For(provider), now))
 			{
@@ -54,7 +57,7 @@ public sealed class PollingHealthCheck(IProviderStateRepository states, ISetting
 		}
 
 		var description = $"No recent reading: {string.Join(", ", stale)}.";
-		return stale.Count == Enum.GetValues<Provider>().Length ? HealthCheckResult.Unhealthy(description) : HealthCheckResult.Degraded(description);
+		return stale.Count == providers.Count ? HealthCheckResult.Unhealthy(description) : HealthCheckResult.Degraded(description);
 	}
 
 	/// <summary>

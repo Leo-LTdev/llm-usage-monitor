@@ -145,7 +145,7 @@ public sealed class ResetCreditTests
 		// The selection remains truthful even when the attempt has fallen out of the displayed history.
 		for (var index = 0; index < 10; index++)
 			await h.CreditRuns.Start(new(Guid.NewGuid().ToString(), Provider.Codex, "old", true, null, TestHarness.Start.AddSeconds(index + 1), null, ResetCreditRunStatus.Succeeded), Token);
-		var dashboard = await new DashboardService(h.States, h.Runs, h.Settings, h.Time, h.CreditRuns).GetDashboard(Token);
+		var dashboard = await new DashboardService(h.States, h.Runs, h.Settings, h.Time, h.CreditRuns, h.AppConfig).GetDashboard(Token);
 		var credits = dashboard.Providers.Single(provider => provider.Provider == Provider.Codex).ResetCredits!;
 		credits.NextCreditId.ShouldBe("next");
 		credits.NextAttemptAt.ShouldBe(TestHarness.Start.AddMinutes(30));

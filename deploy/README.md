@@ -47,6 +47,8 @@ Mise à jour : remplacer l'exécutable, puis `systemctl restart llm-usage-monito
 
 L'unité isole le service et les CLIs, qui tournent en processus enfants avec les mêmes restrictions : système en lecture seule sauf `/var/lib/llm-monitor`, `/home` et `/root` masqués, aucune capability, appels système limités à `@system-service`, `umask 077`, `MemoryMax=900M`. Pas de `MemoryDenyWriteExecute` : .NET et le CLI `claude` ont un JIT. Si une directive bloque un CLI (`EPERM` dans `journalctl -u llm-usage-monitor`), la lever par `systemctl edit llm-usage-monitor`.
 
+`App:DisabledProviders` (`["Copilot"]`) coupe un fournisseur sans abonnement : ni lecture, ni carte sur le dashboard, ni panne dans `/health/ready`.
+
 Une variable d'environnement (`Tailscale__Login=...`) remplace le fichier de réglages.
 
 ## Supervision

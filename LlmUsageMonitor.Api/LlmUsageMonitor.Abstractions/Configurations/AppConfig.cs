@@ -1,3 +1,5 @@
+using LlmUsageMonitor.Abstractions.Data;
+
 namespace LlmUsageMonitor.Abstractions.Configurations;
 
 /// <summary>
@@ -17,4 +19,13 @@ public sealed class AppConfig
 	///     prompts the real accounts on its own.
 	/// </summary>
 	public bool AutoTriggerEnabledByDefault { get; init; } = true;
+
+	/// <summary>
+	///     The providers without a subscription, e.g. <c>["Copilot"]</c>: neither read, shown on the dashboard nor counted in the
+	///     readiness.
+	/// </summary>
+	public Provider[] DisabledProviders { get; init; } = [];
+
+	/// <summary>Every provider but the disabled ones.</summary>
+	public IEnumerable<Provider> Providers => Enum.GetValues<Provider>().Except(DisabledProviders);
 }
