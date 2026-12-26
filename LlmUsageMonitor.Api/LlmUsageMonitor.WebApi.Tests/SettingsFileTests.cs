@@ -14,17 +14,17 @@ public sealed class SettingsFileTests : IDisposable
 
 	public void Dispose()
 	{
-		Environment.SetEnvironmentVariable($"{EnvironmentPrefix}Oidc__Authority", null);
+		Environment.SetEnvironmentVariable($"{EnvironmentPrefix}Tailscale__Login", null);
 		Directory.Delete(_directory, true);
 	}
 
 	[Fact]
 	public void The_production_file_overrides_the_appsettings_but_not_the_environment_nor_the_command_line()
 	{
-		var appsettings = WriteJson("appsettings.json", """{ "Oidc": { "Authority": "appsettings", "ClientId": "appsettings" }, "App": { "PublicUrl": "appsettings" }, "Urls": "appsettings" }""");
+		var appsettings = WriteJson("appsettings.json", """{ "Tailscale": { "Login": "appsettings" }, "Claude": { "Executable": "appsettings" }, "App": { "PublicUrl": "appsettings" }, "Urls": "appsettings" }""");
 		var production = WriteJson("appsettings.Production.json",
-			"""{ "Oidc": { "Authority": "file", "ClientId": "file" }, "App": { "PublicUrl": "file" }, "Urls": "file", "ConnectionStrings": { "Sqlite": "file" } }""");
-		Environment.SetEnvironmentVariable($"{EnvironmentPrefix}Oidc__Authority", "environment");
+			"""{ "Tailscale": { "Login": "file" }, "Claude": { "Executable": "file" }, "App": { "PublicUrl": "file" }, "Urls": "file", "ConnectionStrings": { "Sqlite": "file" } }""");
+		Environment.SetEnvironmentVariable($"{EnvironmentPrefix}Tailscale__Login", "environment");
 		var configuration = new ConfigurationManager();
 		configuration.AddJsonFile(appsettings);
 		configuration.AddEnvironmentVariables(EnvironmentPrefix);
@@ -33,9 +33,9 @@ public sealed class SettingsFileTests : IDisposable
 		ProductionHosting.AddSettingsFile(configuration, production);
 
 		configuration["ConnectionStrings:Sqlite"].ShouldBe("file");
-		configuration["Oidc:ClientId"].ShouldBe("file");
+		configuration["Claude:Executable"].ShouldBe("file");
 		configuration["Urls"].ShouldBe("file");
-		configuration["Oidc:Authority"].ShouldBe("environment");
+		configuration["Tailscale:Login"].ShouldBe("environment");
 		configuration["App:PublicUrl"].ShouldBe("command-line");
 	}
 
@@ -44,10 +44,10 @@ public sealed class SettingsFileTests : IDisposable
 	{
 		var embedded = Directory.CreateDirectory(Path.Combine(_directory, "embedded")).FullName;
 		File.WriteAllText(Path.Combine(embedded, "appsettings.json"),
-			"""{ "Oidc": { "Authority": "embedded", "ClientId": "embedded" }, "App": { "PublicUrl": "embedded" }, "Urls": "embedded", "AllowedHosts": "embedded" }""");
+			"""{ "Tailscale": { "Login": "embedded" }, "Claude": { "Executable": "embedded" }, "App": { "PublicUrl": "embedded" }, "Urls": "embedded", "AllowedHosts": "embedded" }""");
 		var appsettings = WriteJson("appsettings.json", """{ "Urls": "appsettings" }""");
-		var production = WriteJson("appsettings.Production.json", """{ "Oidc": { "ClientId": "file" } }""");
-		Environment.SetEnvironmentVariable($"{EnvironmentPrefix}Oidc__Authority", "environment");
+		var production = WriteJson("appsettings.Production.json", """{ "Claude": { "Executable": "file" } }""");
+		Environment.SetEnvironmentVariable($"{EnvironmentPrefix}Tailscale__Login", "environment");
 		var configuration = new ConfigurationManager();
 		configuration.AddEnvironmentVariables("DOTNET_");
 		configuration.AddJsonFile(appsettings);
@@ -60,8 +60,8 @@ public sealed class SettingsFileTests : IDisposable
 
 		configuration["AllowedHosts"].ShouldBe("embedded");
 		configuration["Urls"].ShouldBe("appsettings");
-		configuration["Oidc:ClientId"].ShouldBe("file");
-		configuration["Oidc:Authority"].ShouldBe("environment");
+		configuration["Claude:Executable"].ShouldBe("file");
+		configuration["Tailscale:Login"].ShouldBe("environment");
 		configuration["App:PublicUrl"].ShouldBe("command-line");
 	}
 
@@ -72,7 +72,7 @@ public sealed class SettingsFileTests : IDisposable
 
 		ProductionHosting.AddDefaultSettings(configuration, new ManifestEmbeddedFileProvider(typeof(ProductionHosting).Assembly));
 
-		configuration["Oidc:ClientId"].ShouldBe("i-llm-usage-monitor");
+		configuration["ConnectionStrings:Sqlite"].ShouldBe("Data Source=llm-usage-monitor.db");
 	}
 
 	private string WriteJson(string name, string content)

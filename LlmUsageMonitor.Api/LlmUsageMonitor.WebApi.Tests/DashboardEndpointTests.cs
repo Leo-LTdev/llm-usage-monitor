@@ -27,7 +27,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task Token_without_the_admin_role_is_rejected_with_403()
 	{
-		using var client = factory.CreateClientWithRoles();
+		using var client = factory.CreateClientFor(ApiFactory.OtherLogin);
 
 		var response = await client.GetAsync("/api/dashboard", Token);
 
@@ -37,7 +37,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task Admin_gets_every_provider_as_camel_case_strings()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var body = await GetJson(client, "/api/dashboard");
 
@@ -48,7 +48,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task A_failure_code_is_an_enum_sent_as_a_camel_case_string()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 		var states = factory.Services.GetRequiredService<IProviderStateRepository>();
 		await states.Save(new(Provider.Claude) { LastFailure = new(ProviderErrorCode.AuthExpired, "The Claude CLI could not refresh its login.", DateTimeOffset.UtcNow) }, Token);
 
@@ -61,7 +61,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task A_manual_trigger_is_accepted_then_refused_while_it_runs()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var accepted = await client.PostAsync("/api/providers/claude/trigger", null, Token);
 		var busy = await client.PostAsync("/api/providers/claude/trigger", null, Token);
@@ -83,7 +83,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task An_unknown_trigger_run_is_404()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var response = await client.GetAsync("/api/trigger-runs/000000000000000000000000", Token);
 
@@ -93,7 +93,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task Invalid_settings_are_rejected_with_one_error_per_field()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var response = await client.PutAsJsonAsync("/api/settings/polling", new { claudeIntervalMinutes = 0, codexIntervalMinutes = 3 }, Token);
 
@@ -105,7 +105,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task The_effort_is_sent_by_name_and_ultra_is_refused_for_claude()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 		object Trigger(string model, string effort) => new { autoEnabled = false, model, effort };
 
 		var refused = await client.PutAsJsonAsync("/api/settings/triggers", new { claude = Trigger("haiku", "ultra"), codex = Trigger("gpt-5.6-luna", "ultra") }, Token);
@@ -122,7 +122,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task The_ntfy_token_is_never_sent_back()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 		var update = new
 		{
 			url = "https://ntfy.sh",
@@ -153,7 +153,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task A_test_notification_that_times_out_is_a_502()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 		var update = new
 		{
 			url = "https://ntfy.sh",
@@ -185,7 +185,7 @@ public sealed class DashboardEndpointTests(ApiFactory factory) : IClassFixture<A
 	[Fact]
 	public async Task History_accepts_24h_and_7d_only()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var day = await client.GetAsync("/api/history?range=24h", Token);
 		var invalid = await client.GetAsync("/api/history?range=1y", Token);

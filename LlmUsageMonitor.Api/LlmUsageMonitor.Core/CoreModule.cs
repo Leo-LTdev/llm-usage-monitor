@@ -14,8 +14,10 @@ public sealed class CoreModule : IModule
 {
 	public void Load(IServiceCollection services, IConfiguration configuration)
 	{
-		services.AddOptions<OidcConfig>()
-			.Bind(configuration.GetRequiredSection(OidcConfig.Section))
+		services.AddOptions<TailscaleConfig>()
+			.Bind(configuration.GetRequiredSection(TailscaleConfig.Section))
+			// The build-time OpenAPI generation starts the host without any account configured.
+			.Validate(tailscale => OpenApiGeneration.IsRunning || !string.IsNullOrWhiteSpace(tailscale.Login), "Tailscale:Login is required: the only Tailscale account allowed in.")
 			.ValidateOnStart();
 		services.Configure<AppConfig>(configuration.GetSection(AppConfig.Section));
 

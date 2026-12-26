@@ -16,7 +16,7 @@ public sealed class ErrorHandlingTests(ApiFactory factory) : IClassFixture<ApiFa
 	[Fact]
 	public async Task An_unhandled_exception_becomes_a_500_problem_without_its_details()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var response = await client.GetAsync("/api/tests/failure", Token);
 
@@ -30,7 +30,7 @@ public sealed class ErrorHandlingTests(ApiFactory factory) : IClassFixture<ApiFa
 	[Fact]
 	public async Task A_business_error_becomes_a_problem_with_its_code()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var response = await client.GetAsync($"/api/trigger-runs/{Guid.NewGuid():N}", Token);
 

@@ -96,7 +96,7 @@ public sealed class HangfireIntegrationTests(HangfireApiFactory factory) : IClas
 	[Fact]
 	public async Task A_manual_trigger_is_run_by_the_job_server()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var accepted = await client.PostAsync("/api/providers/codex/trigger", null, Token);
 		accepted.StatusCode.ShouldBe(HttpStatusCode.Accepted);

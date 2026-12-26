@@ -1,23 +1,20 @@
-using System.Net;
 using System.Reflection;
 using System.Text.Json;
-using LlmUsageMonitor.Abstractions.Configurations;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Options;
 
 namespace LlmUsageMonitor.Hosting;
 
 /// <summary>
-///     Hosting on the LXC: settings outside the deployed directory, HAProxy in front, SPA served by the API.
+///     Hosting on the server: settings outside the deployed directory, Tailscale Serve in front, SPA served by the API.
 /// </summary>
 public static class ProductionHosting
 {
 	/// <summary>Environment variable naming the production settings file (outside the directory each deployment overwrites).</summary>
 	public const string SettingsFileVariable = "LLM_USAGE_MONITOR_SETTINGS";
 
-	private const string ApiPaths = "api/|health/|hangfire|swagger|openapi|signin-oidc|conf\\.js";
+	private const string ApiPaths = "api/|health/|hangfire|swagger|openapi|conf\\.js";
 
 	/// <summary>Directory of the embedded files holding the SPA, in a release build.</summary>
 	private const string EmbeddedSpaDirectory = "wwwroot";
@@ -34,16 +31,9 @@ public static class ProductionHosting
 			AddSettingsFile(builder.Configuration, settingsFile);
 		}
 
-		// HAProxy terminates TLS: only the declared proxies may set the scheme and client address (OIDC redirects must stay https).
-		var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+		// Tailscale Serve terminates TLS on this machine: the loopback addresses are the proxies known by default.
 		builder.Services.Configure<ForwardedHeadersOptions>(options =>
-		{
-			options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
-			foreach (var proxy in knownProxies)
-				options.KnownProxies.Add(IPAddress.TryParse(proxy, out var address)
-					? address
-					: throw new InvalidOperationException($"ForwardedHeaders:KnownProxies contains an invalid IP address: '{proxy}'."));
-		});
+			options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost);
 
 		return builder;
 	}
@@ -69,7 +59,7 @@ public static class ProductionHosting
 
 	/// <summary>
 	///     Adds the production settings file right after the <c>appsettings</c> files: it overrides them, while an environment
-	///     variable (unprefixed, e.g. <c>Oidc__Authority</c>) or a command-line argument still overrides the file.
+	///     variable (unprefixed, e.g. <c>Tailscale__Login</c>) or a command-line argument still overrides the file.
 	/// </summary>
 	public static void AddSettingsFile(IConfigurationBuilder configuration, string settingsFile)
 	{
@@ -100,14 +90,13 @@ public static class ProductionHosting
 			return;
 		}
 
-		var policy = ContentSecurityPolicy(app.Services.GetRequiredService<IOptions<OidcConfig>>().Value);
 		app.Use((context, next) =>
 		{
 			var dashboard = context.Request.Path.StartsWithSegments("/hangfire");
 			context.Response.OnStarting(() =>
 			{
 				var headers = context.Response.Headers;
-				headers.ContentSecurityPolicy = dashboard ? DashboardContentSecurityPolicy : policy;
+				headers.ContentSecurityPolicy = dashboard ? DashboardContentSecurityPolicy : ContentSecurityPolicy;
 				headers.XFrameOptions = "DENY";
 				headers.XContentTypeOptions = "nosniff";
 				headers["Referrer-Policy"] = "same-origin";
@@ -125,27 +114,23 @@ public static class ProductionHosting
 	public const string DashboardContentSecurityPolicy = "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 	/// <summary>
-	///     The scripts come from the application only (index.html has no inline script, <c>/conf.js</c> is a file), the API
-	///     calls go to the application and to Keycloak (metadata, token, refresh).
+	///     The scripts come from the application only (index.html has no inline script, <c>/conf.js</c> is a file), and so
+	///     do the API calls.
 	/// </summary>
-	public static string ContentSecurityPolicy(OidcConfig oidc)
-	{
-		var keycloak = new Uri(oidc.Authority).GetLeftPart(UriPartial.Authority);
-		return string.Join("; ",
-			"default-src 'self'",
-			"script-src 'self'",
-			// Inline styles, never scripts: Emotion (the styling engine of MUI) inserts its <style> elements at runtime, and MUI
-			// sets style attributes. A nonce would need index.html rendered per request and the nonce given to Emotion.
-			"style-src 'self' 'unsafe-inline'",
-			// Vite inlines the small assets (fonts, images) as data: URLs.
-			"img-src 'self' data:",
-			"font-src 'self' data:",
-			$"connect-src 'self' {keycloak}",
-			"object-src 'none'",
-			"base-uri 'self'",
-			"form-action 'self'",
-			"frame-ancestors 'none'");
-	}
+	public static readonly string ContentSecurityPolicy = string.Join("; ",
+		"default-src 'self'",
+		"script-src 'self'",
+		// Inline styles, never scripts: Emotion (the styling engine of MUI) inserts its <style> elements at runtime, and MUI
+		// sets style attributes. A nonce would need index.html rendered per request and the nonce given to Emotion.
+		"style-src 'self' 'unsafe-inline'",
+		// Vite inlines the small assets (fonts, images) as data: URLs.
+		"img-src 'self' data:",
+		"font-src 'self' data:",
+		"connect-src 'self'",
+		"object-src 'none'",
+		"base-uri 'self'",
+		"form-action 'self'",
+		"frame-ancestors 'none'");
 
 	/// <summary>
 	///     The SPA embedded in <paramref name="assembly" /> by a release build, or <c>null</c> when it has none.
@@ -174,11 +159,11 @@ public static class ProductionHosting
 	/// </summary>
 	public static void MapSpa(this WebApplication app)
 	{
-		// Read before the sign-in: public, like the SPA itself. Never cached: a configuration change applies on the next load.
-		app.MapGet("/conf.js", (HttpContext context, IOptions<OidcConfig> oidc) =>
+		// Public, like the SPA itself. Never cached: a configuration change applies on the next load.
+		app.MapGet("/conf.js", (HttpContext context) =>
 			{
 				context.Response.Headers.CacheControl = "no-store";
-				return Results.Text(RuntimeConfigScript(oidc.Value), "text/javascript; charset=utf-8");
+				return Results.Text(RuntimeConfigScript(), "text/javascript; charset=utf-8");
 			})
 			.AllowAnonymous()
 			.ExcludeFromDescription();
@@ -193,17 +178,14 @@ public static class ProductionHosting
 	/// <summary>
 	///     The configuration read by the SPA before it starts; the origin comes from the browser.
 	/// </summary>
-	public static string RuntimeConfigScript(OidcConfig oidc)
+	public static string RuntimeConfigScript()
 	{
-		var authority = JsonSerializer.Serialize(oidc.Authority);
-		var clientId = JsonSerializer.Serialize(oidc.ClientId);
 		var version = JsonSerializer.Serialize(Version);
 		return $$"""
 		         window["llm-usage-monitor"] = {
 		         	config: {
 		         		version: {{version}},
 		         		endpoints: { apiUrl: window.location.origin },
-		         		oauth: { authority: {{authority}}, clientId: {{clientId}}, callbackUrl: `${window.location.origin}/auth/callback` },
 		         	},
 		         };
 		         """;

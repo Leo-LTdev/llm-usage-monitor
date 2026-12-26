@@ -41,7 +41,7 @@ public sealed class TokenUsageController(ITokenUsageService tokenUsage) : Contro
 	///     Stores the hourly totals of a workstation; each bucket replaces the stored one, so a repeated upload changes nothing.
 	/// </summary>
 	[HttpPost(Name = "UploadTokenUsage")]
-	[Authorize(Policy = AdminPolicy.UploadName)]
+	[Authorize(Policy = AdminPolicy.Name)]
 	[ProducesResponseType<TokenUsageUploadResult>(StatusCodes.Status200OK)]
 	[ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
 	public async Task<ActionResult<TokenUsageUploadResult>> Upload(TokenUsageUpload upload, CancellationToken cancellationToken)

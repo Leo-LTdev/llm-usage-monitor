@@ -9,7 +9,7 @@ public sealed class AuthorizationPolicyTests(ApiFactory factory) : IClassFixture
 	private static CancellationToken Token => TestContext.Current.CancellationToken;
 
 	[Fact]
-	public async Task An_endpoint_without_authorization_data_requires_a_signed_in_user()
+	public async Task An_endpoint_without_authorization_data_requires_an_identity()
 	{
 		using var client = factory.CreateClient();
 
@@ -19,9 +19,9 @@ public sealed class AuthorizationPolicyTests(ApiFactory factory) : IClassFixture
 	}
 
 	[Fact]
-	public async Task An_endpoint_without_authorization_data_requires_the_admin_role()
+	public async Task An_endpoint_without_authorization_data_requires_the_admin_account()
 	{
-		using var client = factory.CreateClientWithRoles();
+		using var client = factory.CreateClientFor(ApiFactory.OtherLogin);
 
 		var response = await client.GetAsync("/api/tests/unprotected", Token);
 
@@ -31,7 +31,7 @@ public sealed class AuthorizationPolicyTests(ApiFactory factory) : IClassFixture
 	[Fact]
 	public async Task An_endpoint_without_authorization_data_is_reached_by_the_admin()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var response = await client.GetAsync("/api/tests/unprotected", Token);
 
@@ -63,7 +63,7 @@ public sealed class ProductionAuthorizationPolicyTests(ProductionApiFactory fact
 	public async Task In_production_the_openapi_document_and_swagger_ui_are_not_served(string path)
 	{
 		using var anonymous = factory.CreateClient();
-		using var admin = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var admin = factory.CreateAdminClient();
 
 		var anonymousResponse = await anonymous.GetAsync(path, Token);
 		var adminResponse = await admin.GetAsync(path, Token);
@@ -89,10 +89,10 @@ public sealed class ProductionAuthorizationPolicyTests(ProductionApiFactory fact
 	}
 
 	[Fact]
-	public async Task In_production_the_api_still_requires_the_admin_role()
+	public async Task In_production_the_api_still_requires_the_admin_account()
 	{
 		using var anonymous = factory.CreateClient();
-		using var admin = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var admin = factory.CreateAdminClient();
 
 		(await anonymous.GetAsync("/api/dashboard", Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 		(await admin.GetAsync("/api/dashboard", Token)).StatusCode.ShouldBe(HttpStatusCode.OK);

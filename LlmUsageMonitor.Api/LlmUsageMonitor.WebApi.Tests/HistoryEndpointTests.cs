@@ -24,7 +24,7 @@ public sealed class HistoryEndpointTests(ApiFactory factory) : IClassFixture<Api
 		var recent = await runs.StartManual(Provider.Claude, new(true, "claude-sonnet", ReasoningEffort.None), now.AddMinutes(-30), Token);
 		await runs.StartManual(Provider.Claude, new(true, "claude-sonnet", ReasoningEffort.None), now.AddDays(-2), Token);
 		await runs.StartManual(Provider.Codex, new(true, "gpt", ReasoningEffort.None), now.AddMinutes(-20), Token);
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var history = await client.GetFromJsonAsync<JsonElement>("/api/history?provider=claude&range=24h", Token);
 
@@ -43,7 +43,7 @@ public sealed class HistoryEndpointTests(ApiFactory factory) : IClassFixture<Api
 		var now = DateTimeOffset.UtcNow;
 		await factory.Services.GetRequiredService<IUsageSnapshotRepository>()
 			.Add(Provider.Codex, new(now.AddMinutes(-10), [new("codex/primary", 10, now.AddDays(2), 10080), new("codex/secondary", 70, now.AddDays(5), 10080)]), Token);
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var history = await client.GetFromJsonAsync<JsonElement>("/api/history?provider=codex&windowId=codex/secondary&range=7d", Token);
 

@@ -8,7 +8,7 @@ namespace LlmUsageMonitor.WebApi.Tests;
 public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
 	[Fact]
-	public async Task The_runtime_configuration_is_public_and_carries_the_configured_realm()
+	public async Task The_runtime_configuration_is_public_and_carries_the_version()
 	{
 		using var client = factory.CreateClient();
 
@@ -17,8 +17,6 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		response.Content.Headers.ContentType!.MediaType.ShouldBe("text/javascript");
 		var script = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-		script.ShouldContain($"authority: \"{ApiFactory.Issuer}\"");
-		script.ShouldContain($"clientId: \"{ApiFactory.ClientId}\"");
 		script.ShouldContain("window.location.origin");
 		script.ShouldContain("version: \"0.0.0-dev\"");
 		response.Headers.CacheControl!.NoStore.ShouldBeTrue();
@@ -64,7 +62,7 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 	public async Task An_unknown_api_route_stays_a_404_instead_of_the_shell()
 	{
 		// Signed in: an anonymous request is turned away by the fallback policy before any route is looked up.
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var response = await client.GetAsync("/api/unknown", TestContext.Current.CancellationToken);
 
@@ -107,7 +105,7 @@ public sealed class ProductionHostingTests(ProductionApiFactory factory) : IClas
 		var directives = response.Headers.GetValues("Content-Security-Policy").ShouldHaveSingleItem().Split("; ");
 		directives.ShouldContain("default-src 'self'");
 		directives.ShouldContain("script-src 'self'");
-		directives.ShouldContain("connect-src 'self' https://auth.test");
+		directives.ShouldContain("connect-src 'self'");
 		directives.ShouldContain("object-src 'none'");
 		directives.ShouldContain("frame-ancestors 'none'");
 		directives.ShouldAllBe(directive => directive.StartsWith("style-src") || !directive.Contains("'unsafe-inline'"));

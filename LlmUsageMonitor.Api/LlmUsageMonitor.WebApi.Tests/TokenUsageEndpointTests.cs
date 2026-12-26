@@ -11,9 +11,9 @@ public sealed class TokenUsageEndpointTests(ApiFactory factory) : IClassFixture<
 	private static CancellationToken Token => TestContext.Current.CancellationToken;
 
 	[Fact]
-	public async Task An_upload_without_the_admin_role_is_rejected_with_403()
+	public async Task An_upload_from_another_account_is_rejected_with_403()
 	{
-		using var client = factory.CreateClientWithRoles();
+		using var client = factory.CreateClientFor(ApiFactory.OtherLogin);
 
 		var response = await client.PostAsJsonAsync("/api/token-usage", Upload("pc-denied", DateTimeOffset.UtcNow), Token);
 
@@ -23,7 +23,7 @@ public sealed class TokenUsageEndpointTests(ApiFactory factory) : IClassFixture<
 	[Fact]
 	public async Task An_uploaded_hour_is_in_the_24_hour_report_of_its_workstation()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 		var now = DateTimeOffset.UtcNow;
 		var hour = new DateTimeOffset(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero);
 
@@ -44,7 +44,7 @@ public sealed class TokenUsageEndpointTests(ApiFactory factory) : IClassFixture<
 	[Fact]
 	public async Task The_cost_billed_by_the_provider_is_the_one_of_the_report()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 		var now = DateTimeOffset.UtcNow;
 		var hour = new DateTimeOffset(now.UtcTicks - now.UtcTicks % TimeSpan.TicksPerHour, TimeSpan.Zero);
 		var upload = new
@@ -77,7 +77,7 @@ public sealed class TokenUsageEndpointTests(ApiFactory factory) : IClassFixture<
 	[Fact]
 	public async Task Only_the_known_ranges_are_accepted()
 	{
-		using var client = factory.CreateClientWithRoles(ApiFactory.AdminRole);
+		using var client = factory.CreateAdminClient();
 
 		var response = await client.GetAsync("/api/token-usage?range=1y", Token);
 

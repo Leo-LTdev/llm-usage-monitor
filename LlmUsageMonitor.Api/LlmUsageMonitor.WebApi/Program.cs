@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Elyspio.Utils.Telemetry;
 using Hangfire;
-using LlmUsageMonitor.Abstractions.Configurations;
 using LlmUsageMonitor.Abstractions.Helpers;
 using LlmUsageMonitor.Adapters.Claude;
 using LlmUsageMonitor.Adapters.Codex;
@@ -15,9 +14,7 @@ using LlmUsageMonitor.Authorization;
 using LlmUsageMonitor.Core;
 using LlmUsageMonitor.Hosting;
 using LlmUsageMonitor.OpenApi;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -56,24 +53,23 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(options =>
 {
-	options.AddDocumentTransformer<OAuthSecurityTransformer>();
 	options.AddSchemaTransformer<CamelCaseEnumParameterTransformer>();
 });
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-	.AddKeycloakBearer()
-	.AddHangfireDashboardSignIn();
+builder.Services.AddAuthentication(TailscaleAuthenticationHandler.SchemeName)
+	.AddTailscale();
 
-// Every endpoint requires the admin role unless it opts out: the anonymous ones are listed with AllowAnonymous.
+// Every endpoint requires the admin account unless it opts out: the anonymous ones are listed with AllowAnonymous.
 builder.Services.AddAuthorizationBuilder()
 	.AddAdminPolicy()
-	.SetFallbackPolicy(AdminPolicy.Policy)
-	.AddHangfireDashboardPolicy();
+	.SetFallbackPolicy(AdminPolicy.Policy);
 
 var app = builder.Build();
 
+app.UseLocalProxyOnly();
 app.UseForwardedHeaders();
 app.UseSecurityHeaders();
+app.UseSameSiteWrites();
 // Unhandled errors become a 500 ProblemDetails; the business errors are Result values mapped by the controllers (ToActionResult).
 app.UseExceptionHandler();
 
@@ -84,16 +80,13 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 // Swagger UI and the OpenAPI document outside production only: the document is committed with the front, and every call
-// made from Swagger UI still requires the admin role. Before the routing, so the fallback policy never applies to the UI.
+// made from Swagger UI still requires the admin account. Before the routing, so the fallback policy never applies to the UI.
 var exposeOpenApi = !app.Environment.IsProduction();
 if (exposeOpenApi)
 {
 	app.UseSwaggerUI(options =>
 	{
 		options.SwaggerEndpoint("/openapi/v1.json", "LLM Usage Monitor");
-		options.OAuthClientId(app.Services.GetRequiredService<IOptions<OidcConfig>>().Value.ClientId);
-		options.OAuthUsePkce();
-		options.OAuthScopes("openid");
 	});
 }
 
@@ -115,11 +108,10 @@ app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnony
 app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains(HealthCheckTags.Ready) }).AllowAnonymous();
 
 // Mapped wherever Hangfire is configured (not in the build-time OpenAPI generation, nor in most integration tests).
-// Signed in with the cookie + OIDC scheme: the SPA bearer token does not follow the dashboard navigation.
 if (app.Services.GetService<IGlobalConfiguration>() is { })
 {
 	app.MapHangfireDashboard("/hangfire", new() { Authorization = [], DashboardTitle = "LLM Usage Monitor · jobs", AppPath = "/" })
-		.RequireAuthorization(HangfireDashboardAuthentication.PolicyName);
+		.RequireAuthorization(AdminPolicy.Name);
 }
 
 app.MapSpa();

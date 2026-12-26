@@ -1,9 +1,8 @@
 using System.Net;
-using System.Security.Cryptography;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.IdentityModel.Tokens;
+using LlmUsageMonitor.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
@@ -13,126 +12,79 @@ public sealed class AuthenticationTests(ApiFactory factory) : IClassFixture<ApiF
 {
 	private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-	/// <summary>The other accepted clients only upload: see <see cref="UploadOnlyClientTests" />.</summary>
-	[Fact]
-	public async Task A_token_of_the_application_is_accepted()
+	[Theory]
+	[InlineData(ApiFactory.AdminLogin, HttpStatusCode.OK)]
+	[InlineData("Admin@Example.com", HttpStatusCode.OK)]
+	[InlineData(ApiFactory.OtherLogin, HttpStatusCode.Forbidden)]
+	[InlineData("admin@example.com.evil.test", HttpStatusCode.Forbidden)]
+	[InlineData("", HttpStatusCode.Unauthorized)]
+	public async Task Only_the_configured_account_is_let_in(string login, HttpStatusCode expected)
 	{
-		var token = ApiFactory.CreateToken([ApiFactory.AdminRole], descriptor => descriptor.Claims["azp"] = ApiFactory.ClientId);
+		using var client = factory.CreateClientFor(login);
 
-		var response = await Get(token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.OK);
+		(await client.GetAsync("/api/dashboard", Token)).StatusCode.ShouldBe(expected);
 	}
 
 	[Fact]
-	public async Task A_token_issued_to_another_client_of_the_realm_is_rejected()
+	public async Task A_request_without_identity_or_with_two_is_rejected()
 	{
-		var token = ApiFactory.CreateToken([ApiFactory.AdminRole], descriptor => descriptor.Claims["azp"] = "i-other-app");
+		using var anonymous = factory.CreateClient();
+		using var ambiguous = factory.CreateClient();
+		ambiguous.DefaultRequestHeaders.Add(TailscaleAuthenticationHandler.LoginHeader, [ApiFactory.OtherLogin, ApiFactory.AdminLogin]);
 
-		var response = await Get(token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-	}
-
-	[Fact]
-	public async Task A_token_without_authorized_party_is_rejected()
-	{
-		var token = ApiFactory.CreateToken([ApiFactory.AdminRole], descriptor => descriptor.Claims.Remove("azp"));
-
-		var response = await Get(token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-	}
-
-	[Fact]
-	public async Task A_token_of_another_issuer_is_rejected()
-	{
-		var token = ApiFactory.CreateToken([ApiFactory.AdminRole], descriptor => descriptor.Issuer = "https://auth.test/realms/other");
-
-		var response = await Get(token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-	}
-
-	[Fact]
-	public async Task An_expired_token_is_rejected()
-	{
-		var token = ApiFactory.CreateToken([ApiFactory.AdminRole], descriptor =>
-		{
-			descriptor.IssuedAt = DateTime.UtcNow.AddMinutes(-10);
-			descriptor.NotBefore = DateTime.UtcNow.AddMinutes(-10);
-			descriptor.Expires = DateTime.UtcNow.AddMinutes(-2);
-		});
-
-		var response = await Get(token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-	}
-
-	[Fact]
-	public async Task A_token_signed_with_another_key_is_rejected()
-	{
-		var otherKey = new RsaSecurityKey(RSA.Create(2048)) { KeyId = "test" };
-		var token = ApiFactory.CreateToken([ApiFactory.AdminRole], descriptor => descriptor.SigningCredentials = new(otherKey, SecurityAlgorithms.RsaSha256));
-
-		var response = await Get(token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+		(await anonymous.GetAsync("/api/dashboard", Token)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+		(await ambiguous.GetAsync("/api/dashboard", Token)).IsSuccessStatusCode.ShouldBeFalse();
 	}
 
 	[Theory]
-	[InlineData("not an object")]
-	[InlineData("client entry not an object")]
-	[InlineData("roles not an array")]
-	[InlineData("roles not strings")]
-	public async Task A_malformed_role_claim_is_a_403(string shape)
+	[InlineData("127.0.0.1", StatusCodes.Status200OK)]
+	[InlineData("::1", StatusCodes.Status200OK)]
+	[InlineData("192.168.1.20", StatusCodes.Status403Forbidden)]
+	[InlineData("100.64.0.2", StatusCodes.Status403Forbidden)]
+	public async Task An_identity_written_by_another_machine_is_refused(string address, int expected)
 	{
-		object resourceAccess = shape switch
+		var context = await factory.Server.SendAsync(request =>
 		{
-			"not an object" => ApiFactory.AdminRole,
-			"client entry not an object" => new Dictionary<string, object> { [ApiFactory.ClientId] = ApiFactory.AdminRole },
-			"roles not an array" => new Dictionary<string, object> { [ApiFactory.ClientId] = new Dictionary<string, object> { ["roles"] = ApiFactory.AdminRole } },
-			_ => new Dictionary<string, object> { [ApiFactory.ClientId] = new Dictionary<string, object> { ["roles"] = new object[] { 1, new Dictionary<string, object> { ["name"] = "x" }, true } } }
-		};
-		var token = ApiFactory.CreateToken([], descriptor => descriptor.Claims["resource_access"] = resourceAccess);
+			request.Connection.RemoteIpAddress = IPAddress.Parse(address);
+			request.Request.Method = "GET";
+			request.Request.Path = "/api/dashboard";
+			request.Request.Headers[TailscaleAuthenticationHandler.LoginHeader] = ApiFactory.AdminLogin;
+			request.Request.Headers["X-Forwarded-For"] = "127.0.0.1";
+		}, Token);
 
-		var response = await Get(token);
+		context.Response.StatusCode.ShouldBe(expected);
+	}
 
-		response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+	[Theory]
+	[InlineData("same-origin", null, true)]
+	[InlineData("none", null, true)]
+	[InlineData("same-site", null, false)]
+	[InlineData("cross-site", null, false)]
+	[InlineData("cross-site", "http://localhost", false)]
+	// A browser that sends no Sec-Fetch-Site still sends its origin.
+	[InlineData(null, "http://localhost", true)]
+	[InlineData(null, "https://evil.test", false)]
+	[InlineData(null, "null", false)]
+	// Neither: a program, such as the collector.
+	[InlineData(null, null, true)]
+	public async Task A_write_sent_by_another_site_is_refused(string? site, string? origin, bool accepted)
+	{
+		using var client = factory.CreateAdminClient();
+		if (site is { }) client.DefaultRequestHeaders.Add("Sec-Fetch-Site", site);
+		if (origin is { }) client.DefaultRequestHeaders.Add("Origin", origin);
+
+		var write = await client.PostAsync("/api/providers/codex/trigger", null, Token);
+		var read = await client.GetAsync("/api/dashboard", Token);
+
+		(write.StatusCode != HttpStatusCode.Forbidden).ShouldBe(accepted);
+		read.StatusCode.ShouldBe(HttpStatusCode.OK);
 	}
 
 	[Fact]
-	public async Task The_admin_role_is_found_among_values_of_other_types()
+	public async Task The_application_does_not_start_without_an_allowed_account()
 	{
-		var resourceAccess = new Dictionary<string, object> { [ApiFactory.ClientId] = new Dictionary<string, object> { ["roles"] = new object[] { 1, ApiFactory.AdminRole } } };
-		var token = ApiFactory.CreateToken([], descriptor => descriptor.Claims["resource_access"] = resourceAccess);
+		await using var unconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("Tailscale:Login", " "));
 
-		var response = await Get(token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.OK);
-	}
-
-	[Fact]
-	public async Task An_authority_configured_with_a_trailing_slash_still_accepts_the_tokens()
-	{
-		await using var slashed = factory.WithWebHostBuilder(builder =>
-		{
-			builder.UseSetting("Oidc:Authority", $"{ApiFactory.Issuer}/");
-			// The issuer of the metadata is accepted too: an unrelated one leaves the configured authority alone in question.
-			builder.ConfigureTestServices(services => services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme,
-				options => options.Configuration = new() { Issuer = "https://metadata.test/realms/unrelated" }));
-		});
-		using var client = slashed.CreateClient();
-		client.DefaultRequestHeaders.Authorization = new("Bearer", ApiFactory.CreateToken([ApiFactory.AdminRole]));
-
-		var response = await client.GetAsync("/api/dashboard", Token);
-
-		response.StatusCode.ShouldBe(HttpStatusCode.OK);
-	}
-
-	private async Task<HttpResponseMessage> Get(string accessToken)
-	{
-		using var client = factory.CreateClientWithToken(accessToken);
-		return await client.GetAsync("/api/dashboard", Token);
+		Should.Throw<OptionsValidationException>(() => unconfigured.CreateClient());
 	}
 }

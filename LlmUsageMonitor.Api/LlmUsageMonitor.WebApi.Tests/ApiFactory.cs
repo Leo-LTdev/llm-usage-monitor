@@ -1,33 +1,27 @@
-using System.Security.Cryptography;
 using LlmUsageMonitor.Abstractions.Data;
 using LlmUsageMonitor.Abstractions.Interfaces.Adapters;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using LlmUsageMonitor.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 using Xunit;
 
 namespace LlmUsageMonitor.WebApi.Tests;
 
 /// <summary>
-///     Hosts the API on a real SQLite file, without Hangfire unless a derived factory enables it (jobs are recorded, never run) and
-///     with a local signing key in place of Keycloak, so tests issue their own access tokens.
+///     Hosts the API on a real SQLite file, without Hangfire unless a derived factory enables it (jobs are recorded, never run). The
+///     tests write the identity header themselves, in place of Tailscale Serve.
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-	public const string Issuer = "https://auth.test/realms/llm-usage-monitor";
-	public const string ClientId = "i-llm-usage-monitor";
-	public const string AdminRole = "llm-usage-monitor:admin";
+	public const string AdminLogin = "admin@example.com";
+	public const string OtherLogin = "other@example.com";
 
 	public const string AssetPath = "/assets/index-test.js";
 	public const string IndexMarker = "<!doctype html><html lang=\"fr\"><body>spa</body></html>";
-
-	private static readonly RsaSecurityKey SigningKey = new(RSA.Create(2048)) { KeyId = "test" };
 
 	private readonly string _dataDirectory = Directory.CreateTempSubdirectory("llm-usage-monitor-data-").FullName;
 
@@ -69,8 +63,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 		builder.UseWebRoot(WebRoot);
 		builder.UseSetting("ConnectionStrings:Sqlite", $"Data Source={Path.Combine(_dataDirectory, "test.db")}");
 		builder.UseSetting("Hangfire:Enabled", HangfireEnabled ? "true" : "false");
-		builder.UseSetting("Oidc:Authority", Issuer);
-		builder.UseSetting("Oidc:ClientId", ClientId);
+		builder.UseSetting("Tailscale:Login", AdminLogin);
 		builder.ConfigureTestServices(services =>
 		{
 			if (!HangfireEnabled)
@@ -85,50 +78,20 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 			services.AddSingleton<INotificationSender>(NotificationSender);
 			// UnprotectedProbeController: an endpoint without authorization data, guarded by the fallback policy only.
 			services.AddControllers().AddApplicationPart(typeof(ApiFactory).Assembly);
-			services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
-			{
-				// Set before the JwtBearer post-configuration, a static configuration keeps the handler from fetching Keycloak metadata.
-				options.Configuration = new() { Issuer = Issuer };
-				options.TokenValidationParameters.IssuerSigningKey = SigningKey;
-			});
 		});
 	}
 
-	/// <summary>
-	///     Creates a client authenticated with an access token carrying the given client roles.
-	/// </summary>
-	public HttpClient CreateClientWithRoles(params string[] clientRoles)
-	{
-		return CreateClientWithToken(CreateToken(clientRoles));
-	}
-
-	public HttpClient CreateClientWithToken(string accessToken)
+	/// <summary>A client reaching the API as <paramref name="login" /> through Tailscale Serve.</summary>
+	public HttpClient CreateClientFor(string login)
 	{
 		var client = CreateClient();
-		client.DefaultRequestHeaders.Authorization = new("Bearer", accessToken);
+		client.DefaultRequestHeaders.Add(TailscaleAuthenticationHandler.LoginHeader, login);
 		return client;
 	}
 
-	/// <summary>
-	///     An access token as Keycloak issues it to the SPA client; <paramref name="configure" /> alters it for the negative cases.
-	/// </summary>
-	public static string CreateToken(string[] clientRoles, Action<SecurityTokenDescriptor>? configure = null)
+	public HttpClient CreateAdminClient()
 	{
-		var descriptor = new SecurityTokenDescriptor
-		{
-			Issuer = Issuer,
-			Audience = ClientId,
-			Expires = DateTime.UtcNow.AddMinutes(5),
-			Claims = new Dictionary<string, object>
-			{
-				["sub"] = "test-user",
-				["azp"] = ClientId,
-				["resource_access"] = new Dictionary<string, object> { [ClientId] = new Dictionary<string, object> { ["roles"] = clientRoles } }
-			},
-			SigningCredentials = new(SigningKey, SecurityAlgorithms.RsaSha256)
-		};
-		configure?.Invoke(descriptor);
-		return new JsonWebTokenHandler().CreateToken(descriptor);
+		return CreateClientFor(AdminLogin);
 	}
 }
 
@@ -208,7 +171,7 @@ public sealed class RecordingScheduler : IJobScheduler
 	}
 }
 
-/// <summary>Hosts the API as on the LXC (Production environment).</summary>
+/// <summary>Hosts the API as on the server (Production environment).</summary>
 public sealed class ProductionApiFactory : ApiFactory
 {
 	protected override string EnvironmentName => "Production";
