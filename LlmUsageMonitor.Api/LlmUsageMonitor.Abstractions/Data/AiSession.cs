@@ -44,7 +44,7 @@ public sealed record AiSessionUpload(string MachineId, string MachineName, IRead
 	public const int MaxWaitingForLength = 64;
 }
 
-/// <param name="StatusSince">When the status was first seen, to the minute: the workstations upload every minute. Later for a run the workstation slept through: the sleep does not count.</param>
+/// <param name="StatusSince">When the status was first seen: at once on Linux with systemd, to the minute elsewhere. Later for a run the workstation slept through: the sleep does not count.</param>
 /// <param name="SeenAt">The last upload with this session. An open session no longer uploaded is on a workstation asleep or offline.</param>
 /// <param name="CostUsd">The API equivalent of the priced models, or <c>null</c> when none is priced.</param>
 public sealed record AiSession(

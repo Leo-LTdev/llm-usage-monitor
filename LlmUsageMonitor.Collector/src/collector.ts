@@ -32,6 +32,9 @@ const MAX_BUCKETS = 2000;
 /** The monitor accepts at most 500 sessions per upload, with names of 200 characters. */
 const MAX_SESSIONS = 500;
 const MAX_SESSION_NAME = 200;
+/** A state that never settles waits for the next run. */
+const MAX_SESSION_UPLOADS = 5;
+
 /** Longer than the 30 days Claude Code keeps its sessions, so a copied session is still recognised. */
 const RETENTION_DAYS = 60;
 /** The current hour waits a few minutes, so a workstation clock slightly ahead never sends an hour the monitor sees as future. */
@@ -261,11 +264,20 @@ export class LlmUsageCollector {
 		throw new Error(`Upload refused (${response.status})${hint}: ${text.slice(0, 250)}`);
 	}
 
-	/** Sends the open sessions and the closed ones that changed: the monitor closes those it knew and that are missing. */
+	/** Sends the sessions, and again when one changed meanwhile: systemd does not start the service for a change during its run. */
 	private async uploadSessions(state: PersistedState) {
-		const open = await (this.options.listSessions ?? listOpenClaudeSessions)();
-		if (!open) return;
+		const list = this.options.listSessions ?? listOpenClaudeSessions;
+		let open = await list();
+		for (let attempt = 0; open && attempt < MAX_SESSION_UPLOADS; attempt++) {
+			await this.sendSessions(state, open);
+			const current = await list();
+			if (JSON.stringify(current) === JSON.stringify(open)) return;
+			open = current;
+		}
+	}
 
+	/** Sends the open sessions and the closed ones that changed: the monitor closes those it knew and that are missing. */
+	private async sendSessions(state: PersistedState, open: OpenSession[]) {
 		const logs = this.readSessions(state);
 		const dirty = Object.keys(state.dirtySessions ?? {});
 		const closed = dirty.filter((id) => logs.has(id) && !open.some((session) => session.id === id)).slice(0, MAX_SESSIONS - open.length);

@@ -18,10 +18,17 @@ describe("schedules", () => {
 	});
 
 	it("runs a systemd timer every minute", () => {
-		const { service, timer } = systemdUnits("/home/me/.local/bin/llm-usage");
+		const { service, timer } = systemdUnits("/home/me/.local/bin/llm-usage", "/home/me/.claude/sessions");
 
 		expect(service).toContain('ExecStart="/home/me/.local/bin/llm-usage" sync');
 		expect(timer).toContain("OnCalendar=minutely");
+	});
+
+	it("runs as soon as a Claude Code session changes with systemd, whatever the number of changes", () => {
+		const { service, path } = systemdUnits("/home/me/.local/bin/llm-usage", "/home/me/.claude/sessions");
+
+		expect(path).toContain("PathChanged=/home/me/.claude/sessions\n");
+		expect(service).toContain("StartLimitIntervalSec=0");
 	});
 
 	it("adds its crontab line once and removes only it", () => {

@@ -19,6 +19,7 @@ let server: http.Server;
 let baseUrl: string;
 let uploads: { url?: string; authorization?: string; body: Upload }[];
 let openSessions: OpenSession[] | undefined;
+let onUpload: ((url?: string) => void) | undefined;
 let responseStatus: number;
 
 const now = Date.parse("2026-10-01T12:03:00.000Z");
@@ -53,12 +54,14 @@ beforeEach(async () => {
 	await fs.promises.mkdir(path.join(root, "claude", "project-a"), { recursive: true });
 	uploads = [];
 	openSessions = undefined;
+	onUpload = undefined;
 	responseStatus = 204;
 	server = http.createServer((request, response) => {
 		let body = "";
 		request.on("data", (chunk: Buffer) => (body += chunk.toString()));
 		request.on("end", () => {
 			uploads.push({ url: request.url, authorization: request.headers.authorization, body: JSON.parse(body) as Upload });
+			onUpload?.(request.url);
 			response.writeHead(responseStatus).end(responseStatus === 204 ? undefined : "nope");
 		});
 	});
@@ -142,6 +145,22 @@ describe("collector", () => {
 				[{ provider: "claude", id: "session", name: "Home server", status: "closed", lastActivityAt: "2026-10-01T10:10:00.000Z", models: tokens(1) }],
 			]);
 			expect(await sync()).toEqual([[]]);
+		});
+
+		it("sends again the session that changed during the upload", async () => {
+			openSessions = [{ ...running, status: "idle" }];
+			onUpload = (url) => {
+				if (url === "/api/sessions") openSessions = [running];
+			};
+
+			expect((await sync()).map(([session]) => session.status)).toEqual(["idle", "busy"]);
+		});
+
+		it("stops sending a state that never settles", async () => {
+			openSessions = [running];
+			onUpload = () => (openSessions = [{ ...running, status: openSessions?.[0].status === "busy" ? "idle" : "busy" }]);
+
+			expect(await sync()).toHaveLength(5);
 		});
 
 		it("says nothing when Claude Code cannot list its sessions, and sends the changes later", async () => {

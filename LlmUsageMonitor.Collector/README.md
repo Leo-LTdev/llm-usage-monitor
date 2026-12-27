@@ -23,7 +23,7 @@ llm-usage status
 
 This fork is not published on npm: only the executables of its releases are. macOS has no executable.
 
-On Windows, `install` copies the executable to `%LOCALAPPDATA%\Programs\llm-usage\llm-usage.exe` and creates the scheduled task `LLM Usage Collector`. The task runs it through `conhost --headless`, so no window flashes. On Linux, `install` creates a `systemd --user` timer, or a crontab line when systemd is not available. To keep a user timer running on a server without an open session, run `loginctl enable-linger $USER`.
+On Windows, `install` copies the executable to `%LOCALAPPDATA%\Programs\llm-usage\llm-usage.exe` and creates the scheduled task `LLM Usage Collector`. The task runs it through `conhost --headless`, so no window flashes. On Linux, `install` creates a `systemd --user` timer and a path unit that sends a Claude Code session as soon as its state changes, or a crontab line, every minute only, when systemd is not available. To keep a user timer running on a server without an open session, run `loginctl enable-linger $USER`.
 
 The Linux binary needs `libatomic1` (`apt install libatomic1`), like the official Node.js 26 build.
 

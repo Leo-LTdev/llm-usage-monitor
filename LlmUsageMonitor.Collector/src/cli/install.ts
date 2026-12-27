@@ -96,12 +96,13 @@ async function schedule(executable: string): Promise<Scheduler> {
 
 	if ((await run("systemctl", ["--user", "show-environment"])).code === 0) {
 		const dir = systemdUserDir();
-		const units = systemdUnits(executable);
+		const units = systemdUnits(executable, path.join(env("CLAUDE_CONFIG_DIR") ?? path.join(os.homedir(), ".claude"), "sessions"));
 		await fs.promises.mkdir(dir, { recursive: true });
 		await fs.promises.writeFile(path.join(dir, `${SYSTEMD_UNIT}.service`), units.service);
 		await fs.promises.writeFile(path.join(dir, `${SYSTEMD_UNIT}.timer`), units.timer);
+		await fs.promises.writeFile(path.join(dir, `${SYSTEMD_UNIT}.path`), units.path);
 		await runChecked("systemctl", ["--user", "daemon-reload"]);
-		await runChecked("systemctl", ["--user", "enable", "--now", `${SYSTEMD_UNIT}.timer`]);
+		await runChecked("systemctl", ["--user", "enable", "--now", `${SYSTEMD_UNIT}.timer`, `${SYSTEMD_UNIT}.path`]);
 		return "systemd";
 	}
 
@@ -119,10 +120,10 @@ async function unschedule(scheduler: Scheduler | undefined) {
 		return;
 	}
 	if (!scheduler || scheduler === "systemd") {
-		await run("systemctl", ["--user", "disable", "--now", `${SYSTEMD_UNIT}.timer`]);
+		await run("systemctl", ["--user", "disable", "--now", `${SYSTEMD_UNIT}.timer`, `${SYSTEMD_UNIT}.path`]);
 		const dir = systemdUserDir();
 		const removed = await Promise.all(
-			[`${SYSTEMD_UNIT}.service`, `${SYSTEMD_UNIT}.timer`].map((unit) =>
+			[`${SYSTEMD_UNIT}.service`, `${SYSTEMD_UNIT}.timer`, `${SYSTEMD_UNIT}.path`].map((unit) =>
 				fs.promises.rm(path.join(dir, unit)).then(
 					() => true,
 					() => false
@@ -218,10 +219,13 @@ export function windowsTaskXml(executable: string, start: Date): string {
 `;
 }
 
-export function systemdUnits(executable: string): { service: string; timer: string } {
+/** <claudeSessions>: the folder where Claude Code writes the state of its running sessions. */
+export function systemdUnits(executable: string, claudeSessions: string): { service: string; timer: string; path: string } {
 	return {
 		service: `[Unit]
 Description=Upload the Claude Code and Codex token usage to LLM Usage Monitor
+# Changes close together would otherwise stop the path unit for good.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot
@@ -237,6 +241,15 @@ Persistent=true
 
 [Install]
 WantedBy=timers.target
+`,
+		path: `[Unit]
+Description=Run the LLM Usage Collector as soon as a Claude Code session changes
+
+[Path]
+PathChanged=${claudeSessions}
+
+[Install]
+WantedBy=default.target
 `,
 	};
 }
