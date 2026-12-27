@@ -121,6 +121,14 @@ internal sealed class SqliteStorageInitializer(SqliteDatabase database) : IStora
 			PRIMARY KEY (machine_id, provider, id)
 		) WITHOUT ROWID;
 
+		CREATE TABLE IF NOT EXISTS session_setups (
+			machine_id TEXT PRIMARY KEY,
+			machine_name TEXT NOT NULL,
+			current TEXT NOT NULL,
+			updated_at INTEGER NOT NULL,
+			proposed TEXT
+		);
+
 		CREATE TABLE IF NOT EXISTS model_prices (
 			model TEXT PRIMARY KEY,
 			input_per_token REAL NOT NULL,

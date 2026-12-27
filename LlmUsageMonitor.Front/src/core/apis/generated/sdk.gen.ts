@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ConsumeResetCreditData, ConsumeResetCreditErrors, ConsumeResetCreditResponses, GetAiSessionsData, GetAiSessionsResponses, GetDashboardData, GetDashboardResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetNotificationSettingsData, GetNotificationSettingsResponses, GetPollingSettingsData, GetPollingSettingsResponses, GetResetCreditSettingsData, GetResetCreditSettingsResponses, GetTokenUsageData, GetTokenUsageErrors, GetTokenUsageResponses, GetTriggerRunData, GetTriggerRunErrors, GetTriggerRunResponses, GetTriggerSettingsData, GetTriggerSettingsResponses, SendTestNotificationData, SendTestNotificationErrors, SendTestNotificationResponses, TriggerProviderData, TriggerProviderErrors, TriggerProviderResponses, UpdateNotificationSettingsData, UpdateNotificationSettingsErrors, UpdateNotificationSettingsResponses, UpdatePollingSettingsData, UpdatePollingSettingsErrors, UpdatePollingSettingsResponses, UpdateResetCreditSettingsData, UpdateResetCreditSettingsErrors, UpdateResetCreditSettingsResponses, UpdateTriggerSettingsData, UpdateTriggerSettingsErrors, UpdateTriggerSettingsResponses, UploadAiSessionsData, UploadAiSessionsErrors, UploadAiSessionsResponses, UploadTokenUsageData, UploadTokenUsageErrors, UploadTokenUsageResponses } from './types.gen';
+import type { ConsumeResetCreditData, ConsumeResetCreditErrors, ConsumeResetCreditResponses, GetAiSessionsData, GetAiSessionsResponses, GetDashboardData, GetDashboardResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetNotificationSettingsData, GetNotificationSettingsResponses, GetPollingSettingsData, GetPollingSettingsResponses, GetResetCreditSettingsData, GetResetCreditSettingsResponses, GetSessionSetupsData, GetSessionSetupsResponses, GetTokenUsageData, GetTokenUsageErrors, GetTokenUsageResponses, GetTriggerRunData, GetTriggerRunErrors, GetTriggerRunResponses, GetTriggerSettingsData, GetTriggerSettingsResponses, ProposeSessionSetupData, ProposeSessionSetupErrors, ProposeSessionSetupResponses, SendTestNotificationData, SendTestNotificationErrors, SendTestNotificationResponses, TriggerProviderData, TriggerProviderErrors, TriggerProviderResponses, UpdateNotificationSettingsData, UpdateNotificationSettingsErrors, UpdateNotificationSettingsResponses, UpdatePollingSettingsData, UpdatePollingSettingsErrors, UpdatePollingSettingsResponses, UpdateResetCreditSettingsData, UpdateResetCreditSettingsErrors, UpdateResetCreditSettingsResponses, UpdateTriggerSettingsData, UpdateTriggerSettingsErrors, UpdateTriggerSettingsResponses, UploadAiSessionsData, UploadAiSessionsErrors, UploadAiSessionsResponses, UploadSessionSetupData, UploadSessionSetupErrors, UploadSessionSetupResponses, UploadTokenUsageData, UploadTokenUsageErrors, UploadTokenUsageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -85,6 +85,26 @@ export const getResetCreditSettings = <ThrowOnError extends boolean = false>(opt
 
 export const updateResetCreditSettings = <ThrowOnError extends boolean = false>(options: Options<UpdateResetCreditSettingsData, ThrowOnError>): RequestResult<UpdateResetCreditSettingsResponses, UpdateResetCreditSettingsErrors, ThrowOnError> => (options.client ?? client).put<UpdateResetCreditSettingsResponses, UpdateResetCreditSettingsErrors, ThrowOnError>({
     url: '/api/settings/reset-credits',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const getSessionSetups = <ThrowOnError extends boolean = false>(options?: Options<GetSessionSetupsData, ThrowOnError>): RequestResult<GetSessionSetupsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetSessionSetupsResponses, unknown, ThrowOnError>({ url: '/api/session-setups', ...options });
+
+export const uploadSessionSetup = <ThrowOnError extends boolean = false>(options: Options<UploadSessionSetupData, ThrowOnError>): RequestResult<UploadSessionSetupResponses, UploadSessionSetupErrors, ThrowOnError> => (options.client ?? client).post<UploadSessionSetupResponses, UploadSessionSetupErrors, ThrowOnError>({
+    url: '/api/session-setups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const proposeSessionSetup = <ThrowOnError extends boolean = false>(options: Options<ProposeSessionSetupData, ThrowOnError>): RequestResult<ProposeSessionSetupResponses, ProposeSessionSetupErrors, ThrowOnError> => (options.client ?? client).put<ProposeSessionSetupResponses, ProposeSessionSetupErrors, ThrowOnError>({
+    url: '/api/session-setups/{machineId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

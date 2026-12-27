@@ -635,6 +635,147 @@
         }
       }
     },
+    "/api/session-setups": {
+      "get": {
+        "tags": [
+          "SessionSetups"
+        ],
+        "operationId": "GetSessionSetups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkstationSetup"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "SessionSetups"
+        ],
+        "operationId": "UploadSessionSetup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSetupUpload"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSetupUpload"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSetupUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkstationSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session-setups/{machineId}": {
+      "put": {
+        "tags": [
+          "SessionSetups"
+        ],
+        "operationId": "ProposeSessionSetup",
+        "parameters": [
+          {
+            "name": "machineId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSetup"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSetup"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSetup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkstationSetup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/token-usage": {
       "get": {
         "tags": [
@@ -933,6 +1074,31 @@
             "items": {
               "$ref": "#/components/schemas/AiSessionModelUsage"
             }
+          }
+        }
+      },
+      "AssistantSetup": {
+        "required": [
+          "model",
+          "effort"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              }
+            ]
           }
         }
       },
@@ -1811,6 +1977,90 @@
           }
         }
       },
+      "SessionSetup": {
+        "required": [
+          "guide",
+          "claude",
+          "codex",
+          "copilot",
+          "gemini"
+        ],
+        "type": "object",
+        "properties": {
+          "guide": {
+            "type": "string"
+          },
+          "claude": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantSetup"
+              }
+            ]
+          },
+          "codex": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantSetup"
+              }
+            ]
+          },
+          "copilot": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantSetup"
+              }
+            ]
+          },
+          "gemini": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AssistantSetup"
+              }
+            ]
+          }
+        }
+      },
+      "SessionSetupUpload": {
+        "required": [
+          "machineId",
+          "machineName",
+          "setup"
+        ],
+        "type": "object",
+        "properties": {
+          "machineId": {
+            "type": "string"
+          },
+          "machineName": {
+            "type": "string"
+          },
+          "setup": {
+            "$ref": "#/components/schemas/SessionSetup"
+          },
+          "answered": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SessionSetup"
+              }
+            ]
+          }
+        }
+      },
       "TokenCostByType": {
         "required": [
           "input",
@@ -2357,6 +2607,41 @@
             }
           }
         }
+      },
+      "WorkstationSetup": {
+        "required": [
+          "machineId",
+          "machineName",
+          "current",
+          "updatedAt",
+          "proposed"
+        ],
+        "type": "object",
+        "properties": {
+          "machineId": {
+            "type": "string"
+          },
+          "machineName": {
+            "type": "string"
+          },
+          "current": {
+            "$ref": "#/components/schemas/SessionSetup"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "proposed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SessionSetup"
+              }
+            ]
+          }
+        }
       }
     }
   },
@@ -2375,6 +2660,9 @@
     },
     {
       "name": "ResetCredits"
+    },
+    {
+      "name": "SessionSetups"
     },
     {
       "name": "Settings"

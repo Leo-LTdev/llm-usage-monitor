@@ -111,6 +111,20 @@ public interface IAiSessionService
 }
 
 /// <summary>
+///     What the new AI sessions of the workstations start with.
+/// </summary>
+public interface ISessionSetupService
+{
+	/// <summary>Stores what a workstation uses and returns the change that waits for its user. Fails with <see cref="RequestInvalid" /> on invalid input.</summary>
+	Task<Result<WorkstationSetup>> Upload(SessionSetupUpload upload, CancellationToken cancellationToken);
+
+	/// <summary>Proposes a change to a workstation, applied once its user accepts it there.</summary>
+	Task<Result<WorkstationSetup>> Propose(string machineId, SessionSetup setup, CancellationToken cancellationToken);
+
+	Task<IReadOnlyList<WorkstationSetup>> Get(CancellationToken cancellationToken);
+}
+
+/// <summary>
 ///     Keeps the model prices up to date from the public price table.
 /// </summary>
 public interface IModelPriceService

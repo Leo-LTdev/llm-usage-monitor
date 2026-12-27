@@ -48,6 +48,11 @@ export type AiSessionUploadItem = {
     models: Array<AiSessionModelUsage>;
 };
 
+export type AssistantSetup = {
+    model: null | string;
+    effort: null | ReasoningEffort;
+};
+
 export type BilledCost = {
     input: number;
     cacheRead: number;
@@ -235,6 +240,21 @@ export type ResetCreditSettings = {
     codex: ProviderResetCreditSettings;
 };
 
+export type SessionSetup = {
+    guide: string;
+    claude: null | AssistantSetup;
+    codex: null | AssistantSetup;
+    copilot: null | AssistantSetup;
+    gemini: null | AssistantSetup;
+};
+
+export type SessionSetupUpload = {
+    machineId: string;
+    machineName: string;
+    setup: SessionSetup;
+    answered?: null | SessionSetup;
+};
+
 export type TokenCostByType = {
     input: number;
     cacheRead: number;
@@ -363,6 +383,14 @@ export type ValidationProblemDetails = {
     errors?: {
         [key: string]: Array<string>;
     };
+};
+
+export type WorkstationSetup = {
+    machineId: string;
+    machineName: string;
+    current: SessionSetup;
+    updatedAt: string;
+    proposed: null | SessionSetup;
 };
 
 export type GetAiSessionsData = {
@@ -734,6 +762,78 @@ export type UpdateResetCreditSettingsResponses = {
 };
 
 export type UpdateResetCreditSettingsResponse = UpdateResetCreditSettingsResponses[keyof UpdateResetCreditSettingsResponses];
+
+export type GetSessionSetupsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/session-setups';
+};
+
+export type GetSessionSetupsResponses = {
+    /**
+     * OK
+     */
+    200: Array<WorkstationSetup>;
+};
+
+export type GetSessionSetupsResponse = GetSessionSetupsResponses[keyof GetSessionSetupsResponses];
+
+export type UploadSessionSetupData = {
+    body: SessionSetupUpload;
+    path?: never;
+    query?: never;
+    url: '/api/session-setups';
+};
+
+export type UploadSessionSetupErrors = {
+    /**
+     * Bad Request
+     */
+    400: ValidationProblemDetails;
+};
+
+export type UploadSessionSetupError = UploadSessionSetupErrors[keyof UploadSessionSetupErrors];
+
+export type UploadSessionSetupResponses = {
+    /**
+     * OK
+     */
+    200: WorkstationSetup;
+};
+
+export type UploadSessionSetupResponse = UploadSessionSetupResponses[keyof UploadSessionSetupResponses];
+
+export type ProposeSessionSetupData = {
+    body: SessionSetup;
+    path: {
+        machineId: string;
+    };
+    query?: never;
+    url: '/api/session-setups/{machineId}';
+};
+
+export type ProposeSessionSetupErrors = {
+    /**
+     * Bad Request
+     */
+    400: ValidationProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ProposeSessionSetupError = ProposeSessionSetupErrors[keyof ProposeSessionSetupErrors];
+
+export type ProposeSessionSetupResponses = {
+    /**
+     * OK
+     */
+    200: WorkstationSetup;
+};
+
+export type ProposeSessionSetupResponse = ProposeSessionSetupResponses[keyof ProposeSessionSetupResponses];
 
 export type GetTokenUsageData = {
     body?: never;

@@ -115,6 +115,17 @@ public interface IAiSessionRepository
 	Task<IReadOnlyList<AiSession>> Get(string? machineId, CancellationToken cancellationToken);
 }
 
+public interface ISessionSetupRepository
+{
+	/// <summary>Stores what the workstation uses; its proposal stays until it is <paramref name="answered" /> or already in use.</summary>
+	Task Report(string machineId, string machineName, SessionSetup current, SessionSetup? answered, DateTimeOffset at, CancellationToken cancellationToken);
+
+	/// <summary>Replaces the proposal of a known workstation; proposing what it already uses removes it.</summary>
+	Task Propose(string machineId, SessionSetup proposed, CancellationToken cancellationToken);
+
+	Task<IReadOnlyList<WorkstationSetup>> GetAll(CancellationToken cancellationToken);
+}
+
 public interface IModelPriceRepository
 {
 	/// <summary>Writes each price in place of the stored one; models absent from the list keep their last price.</summary>

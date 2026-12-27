@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { consumeResetCredit, getAiSessions, getDashboard, getHistory, getNotificationSettings, getPollingSettings, getResetCreditSettings, getTokenUsage, getTriggerRun, getTriggerSettings, type Options, sendTestNotification, triggerProvider, updateNotificationSettings, updatePollingSettings, updateResetCreditSettings, updateTriggerSettings, uploadAiSessions, uploadTokenUsage } from '../sdk.gen';
-import type { ConsumeResetCreditData, ConsumeResetCreditError, ConsumeResetCreditResponse, GetAiSessionsData, GetAiSessionsResponse, GetDashboardData, GetDashboardResponse, GetHistoryData, GetHistoryError, GetHistoryResponse, GetNotificationSettingsData, GetNotificationSettingsResponse, GetPollingSettingsData, GetPollingSettingsResponse, GetResetCreditSettingsData, GetResetCreditSettingsResponse, GetTokenUsageData, GetTokenUsageError, GetTokenUsageResponse, GetTriggerRunData, GetTriggerRunError, GetTriggerRunResponse, GetTriggerSettingsData, GetTriggerSettingsResponse, SendTestNotificationData, SendTestNotificationError, SendTestNotificationResponse, TriggerProviderData, TriggerProviderError, TriggerProviderResponse, UpdateNotificationSettingsData, UpdateNotificationSettingsError, UpdateNotificationSettingsResponse, UpdatePollingSettingsData, UpdatePollingSettingsError, UpdatePollingSettingsResponse, UpdateResetCreditSettingsData, UpdateResetCreditSettingsError, UpdateResetCreditSettingsResponse, UpdateTriggerSettingsData, UpdateTriggerSettingsError, UpdateTriggerSettingsResponse, UploadAiSessionsData, UploadAiSessionsError, UploadAiSessionsResponse, UploadTokenUsageData, UploadTokenUsageError, UploadTokenUsageResponse } from '../types.gen';
+import { consumeResetCredit, getAiSessions, getDashboard, getHistory, getNotificationSettings, getPollingSettings, getResetCreditSettings, getSessionSetups, getTokenUsage, getTriggerRun, getTriggerSettings, type Options, proposeSessionSetup, sendTestNotification, triggerProvider, updateNotificationSettings, updatePollingSettings, updateResetCreditSettings, updateTriggerSettings, uploadAiSessions, uploadSessionSetup, uploadTokenUsage } from '../sdk.gen';
+import type { ConsumeResetCreditData, ConsumeResetCreditError, ConsumeResetCreditResponse, GetAiSessionsData, GetAiSessionsResponse, GetDashboardData, GetDashboardResponse, GetHistoryData, GetHistoryError, GetHistoryResponse, GetNotificationSettingsData, GetNotificationSettingsResponse, GetPollingSettingsData, GetPollingSettingsResponse, GetResetCreditSettingsData, GetResetCreditSettingsResponse, GetSessionSetupsData, GetSessionSetupsResponse, GetTokenUsageData, GetTokenUsageError, GetTokenUsageResponse, GetTriggerRunData, GetTriggerRunError, GetTriggerRunResponse, GetTriggerSettingsData, GetTriggerSettingsResponse, ProposeSessionSetupData, ProposeSessionSetupError, ProposeSessionSetupResponse, SendTestNotificationData, SendTestNotificationError, SendTestNotificationResponse, TriggerProviderData, TriggerProviderError, TriggerProviderResponse, UpdateNotificationSettingsData, UpdateNotificationSettingsError, UpdateNotificationSettingsResponse, UpdatePollingSettingsData, UpdatePollingSettingsError, UpdatePollingSettingsResponse, UpdateResetCreditSettingsData, UpdateResetCreditSettingsError, UpdateResetCreditSettingsResponse, UpdateTriggerSettingsData, UpdateTriggerSettingsError, UpdateTriggerSettingsResponse, UploadAiSessionsData, UploadAiSessionsError, UploadAiSessionsResponse, UploadSessionSetupData, UploadSessionSetupError, UploadSessionSetupResponse, UploadTokenUsageData, UploadTokenUsageError, UploadTokenUsageResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -261,6 +261,49 @@ export const updateResetCreditSettingsMutation = (options?: Partial<Options<Upda
     const mutationOptions: UseMutationOptions<UpdateResetCreditSettingsResponse, UpdateResetCreditSettingsError, Options<UpdateResetCreditSettingsData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await updateResetCreditSettings({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getSessionSetupsQueryKey = (options?: Options<GetSessionSetupsData>) => createQueryKey('getSessionSetups', options);
+
+export const getSessionSetupsOptions = (options?: Options<GetSessionSetupsData>) => queryOptions<GetSessionSetupsResponse, DefaultError, GetSessionSetupsResponse, ReturnType<typeof getSessionSetupsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getSessionSetups({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getSessionSetupsQueryKey(options)
+});
+
+export const uploadSessionSetupMutation = (options?: Partial<Options<UploadSessionSetupData>>): UseMutationOptions<UploadSessionSetupResponse, UploadSessionSetupError, Options<UploadSessionSetupData>> => {
+    const mutationOptions: UseMutationOptions<UploadSessionSetupResponse, UploadSessionSetupError, Options<UploadSessionSetupData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadSessionSetup({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const proposeSessionSetupMutation = (options?: Partial<Options<ProposeSessionSetupData>>): UseMutationOptions<ProposeSessionSetupResponse, ProposeSessionSetupError, Options<ProposeSessionSetupData>> => {
+    const mutationOptions: UseMutationOptions<ProposeSessionSetupResponse, ProposeSessionSetupError, Options<ProposeSessionSetupData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await proposeSessionSetup({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
