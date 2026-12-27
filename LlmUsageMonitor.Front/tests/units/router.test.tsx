@@ -45,6 +45,13 @@ describe("router and layout", () => {
 		expect(await screen.findByRole("heading", { level: 1, name: "History" })).toBeTruthy();
 	});
 
+	it("opens the sessions from the sidebar", async () => {
+		renderApp("/");
+		fireEvent.click(await screen.findByRole("link", { name: "Sessions" }));
+
+		expect(await screen.findByRole("heading", { level: 1, name: "Sessions" })).toBeTruthy();
+	});
+
 	it("offers a skip link to the content", async () => {
 		renderApp("/usage");
 		await screen.findByRole("heading", { level: 1, name: "Usage" });

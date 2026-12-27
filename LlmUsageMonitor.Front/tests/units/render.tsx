@@ -14,6 +14,7 @@ import { apiUrl, dashboard, emptyHistory, hour, iso, notificationSettings } from
 const defaultHandlers: RequestHandler[] = [
 	http.get(`${apiUrl}/api/dashboard`, () => HttpResponse.json(dashboard)),
 	http.get(`${apiUrl}/api/history`, () => HttpResponse.json(emptyHistory)),
+	http.get(`${apiUrl}/api/sessions`, () => HttpResponse.json({ sessions: [], machines: [] })),
 	http.get(`${apiUrl}/api/settings/polling`, () => HttpResponse.json({ claudeIntervalMinutes: 3, codexIntervalMinutes: 3 })),
 	http.get(`${apiUrl}/api/settings/triggers`, () =>
 		HttpResponse.json({ claude: { autoEnabled: true, model: "haiku", effort: "none" }, codex: { autoEnabled: false, model: "gpt-5.6-luna", effort: "none" } })

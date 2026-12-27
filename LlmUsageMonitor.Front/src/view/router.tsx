@@ -25,6 +25,7 @@ export const appRoutes: RouteObject[] = [
 			{ index: true, lazy: async () => ({ Component: (await import("@pages/DashboardPage")).DashboardPage }) },
 			{ path: routes.history.slice(1), lazy: async () => ({ Component: (await import("@pages/HistoryPage")).HistoryPage }) },
 			{ path: routes.usage.slice(1), lazy: async () => ({ Component: (await import("@pages/UsagePage")).UsagePage }) },
+			{ path: routes.sessions.slice(1), lazy: async () => ({ Component: (await import("@pages/SessionsPage")).SessionsPage }) },
 			{ path: routes.settings.slice(1), lazy: async () => ({ Component: (await import("@pages/SettingsPage")).SettingsPage }) },
 		],
 	},

@@ -1,6 +1,7 @@
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
+import TerminalOutlinedIcon from "@mui/icons-material/TerminalOutlined";
 import TuneIcon from "@mui/icons-material/Tune";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import { NavLink, Outlet } from "react-router";
@@ -51,18 +52,20 @@ export const AppLayout = () => {
 					component="nav"
 					aria-label="Main navigation"
 					direction={{ xs: "row", md: "column" }}
-					spacing={1}
+					spacing={{ xs: 0.5, sm: 1 }}
 					sx={{
 						"& .MuiButton-root": {
-							justifyContent: "flex-start",
+							// Five links do not fit side by side on a phone: the icon goes above its label.
+							flexDirection: { xs: "column", sm: "row" },
+							justifyContent: { xs: "center", sm: "flex-start" },
 							color: "text.secondary",
-							fontSize: { xs: "0.8rem", sm: "0.95rem" },
-							py: 1.5,
-							px: { xs: 1, md: 2 },
+							fontSize: { xs: "0.75rem", sm: "0.95rem" },
+							py: { xs: 1, sm: 1.5 },
+							px: { xs: 0.5, sm: 1, md: 2 },
 							minWidth: 0,
 							flex: { xs: 1, md: "initial" },
 						},
-						"& .MuiButton-startIcon": { ml: 0, mr: { xs: 0.75, md: 1 } },
+						"& .MuiButton-startIcon": { ml: 0, mr: { xs: 0, sm: 0.75, md: 1 } },
 						"& .active": { bgcolor: "surface.selected", color: "text.primary" },
 					}}
 				>
@@ -79,6 +82,9 @@ export const AppLayout = () => {
 					</Button>
 					<Button component={NavLink} to={routes.usage} startIcon={<InsightsOutlinedIcon />}>
 						Usage
+					</Button>
+					<Button component={NavLink} to={routes.sessions} startIcon={<TerminalOutlinedIcon />}>
+						Sessions
 					</Button>
 					<Button component={NavLink} to={routes.settings} startIcon={<TuneIcon />}>
 						Settings

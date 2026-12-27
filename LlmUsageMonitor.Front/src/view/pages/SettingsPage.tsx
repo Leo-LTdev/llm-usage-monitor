@@ -22,7 +22,7 @@ export const SettingsPage = () => {
 
 	return (
 		<Stack spacing={2}>
-			<PageHeader overline="04 / Configuration" title="Settings" />
+			<PageHeader overline="05 / Configuration" title="Settings" />
 			{queries.some((query) => query.isPending) ? (
 				<CircularProgress />
 			) : !polling.data || !triggers.data || !notifications.data || !resetCredits.data ? (
