@@ -59,7 +59,19 @@ export function useDraft<T>(server: T) {
 /** Message of a failed save: the fields for a validation error, the cause otherwise. */
 const saveErrorMessage = (error: unknown) => apiErrorMessage(error, { 400: "Save refused: see the fields." });
 
-export const SaveBar = ({ pending, saved, error, children }: { pending: boolean; saved: boolean; error: unknown; children?: ReactNode }) => (
+export const SaveBar = ({
+	pending,
+	saved,
+	savedText = "Saved, applied immediately.",
+	error,
+	children,
+}: {
+	pending: boolean;
+	saved: boolean;
+	savedText?: string;
+	error: unknown;
+	children?: ReactNode;
+}) => (
 	<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { xs: "flex-start", sm: "center" } }}>
 		<Button type="submit" variant="outlined" color="inherit" loading={pending}>
 			Save
@@ -69,7 +81,7 @@ export const SaveBar = ({ pending, saved, error, children }: { pending: boolean;
 		<Box component="output">
 			{saved && (
 				<Typography variant="body2" sx={{ color: "success.main" }}>
-					Saved, applied immediately.
+					{savedText}
 				</Typography>
 			)}
 			{error != null && (

@@ -5,11 +5,13 @@ import {
 	getPollingSettingsOptions,
 	getTriggerSettingsOptions,
 	getResetCreditSettingsOptions,
+	getSessionSetupsOptions,
 } from "@/core/apis/generated/@tanstack/react-query.gen";
 import { PageHeader } from "@components/PageHeader";
 import { QueryError } from "@components/QueryError";
 import { NotificationSection } from "@components/settings/NotificationSection";
 import { PollingSection } from "@components/settings/PollingSection";
+import { SessionSetupSection } from "@components/settings/SessionSetupSection";
 import { TriggerSection } from "@components/settings/TriggerSection";
 import { ResetCreditSection } from "@components/settings/ResetCreditSection";
 
@@ -18,14 +20,16 @@ export const SettingsPage = () => {
 	const triggers = useQuery(getTriggerSettingsOptions());
 	const notifications = useQuery(getNotificationSettingsOptions());
 	const resetCredits = useQuery(getResetCreditSettingsOptions());
-	const queries = [polling, triggers, notifications, resetCredits];
+	// Refreshed for the answer given on the workstation.
+	const sessionSetups = useQuery({ ...getSessionSetupsOptions(), refetchInterval: 5_000 });
+	const queries = [polling, triggers, notifications, resetCredits, sessionSetups];
 
 	return (
 		<Stack spacing={2}>
 			<PageHeader overline="05 / Configuration" title="Settings" />
 			{queries.some((query) => query.isPending) ? (
 				<CircularProgress />
-			) : !polling.data || !triggers.data || !notifications.data || !resetCredits.data ? (
+			) : !polling.data || !triggers.data || !notifications.data || !resetCredits.data || !sessionSetups.data ? (
 				<QueryError query={queries.find((query) => !query.data)!} subject="the settings" />
 			) : (
 				<>
@@ -33,6 +37,7 @@ export const SettingsPage = () => {
 					<QueryError query={triggers} subject="the trigger settings" />
 					<QueryError query={notifications} subject="the notification settings" />
 					<QueryError query={resetCredits} subject="the earned reset settings" />
+					<QueryError query={sessionSetups} subject="the settings of the new sessions" />
 					<Grid container spacing={2}>
 						<Grid size={{ xs: 12, sm: 6, lg: 5, xl: 3 }}>
 							<PollingSection settings={polling.data} />
@@ -43,6 +48,11 @@ export const SettingsPage = () => {
 						<Grid size={{ xs: 12, lg: 12, xl: 5 }}>
 							<TriggerSection settings={triggers.data} />
 						</Grid>
+						{sessionSetups.data.map((workstation) => (
+							<Grid key={workstation.machineId} size={12}>
+								<SessionSetupSection workstation={workstation} />
+							</Grid>
+						))}
 						<Grid size={12}>
 							<NotificationSection settings={notifications.data} />
 						</Grid>

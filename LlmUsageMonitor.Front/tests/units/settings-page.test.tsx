@@ -325,4 +325,55 @@ describe("SettingsPage", () => {
 		await waitFor(() => expect(within(form).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false));
 		expect(claude().value).toBe("10 min");
 	});
+
+	describe("new sessions", () => {
+		const setup = { guide: "# Rules", claude: { model: null, effort: null }, codex: null, copilot: { model: "auto", effort: null }, gemini: null };
+		const workstation = { machineId: "pc", machineName: "Laptop", current: setup, updatedAt: "2026-10-01T09:00:00Z", proposed: null as typeof setup | null };
+
+		it("proposes the prompt, the AI, its model and its thinking, then waits for the workstation", async () => {
+			let stored = workstation;
+			server.use(
+				http.get(`${apiUrl}/api/session-setups`, () => HttpResponse.json([stored])),
+				http.put(`${apiUrl}/api/session-setups/pc`, async ({ request }) => {
+					stored = { ...workstation, proposed: (await request.json()) as typeof setup };
+					return HttpResponse.json(stored);
+				})
+			);
+			renderPage();
+			const form = await screen.findByRole("form", { name: "New sessions · Laptop" });
+			expect(within(form).queryByRole("alert")).toBeNull();
+
+			fireEvent.change(within(form).getByLabelText("Prompt"), { target: { value: "# New rules" } });
+			fireEvent.change(within(form).getByLabelText("Model"), { target: { value: "claude-opus-5-6" } });
+			fireEvent.mouseDown(within(form).getByRole("combobox", { name: "Thinking" }));
+			fireEvent.click(await screen.findByRole("option", { name: "high" }));
+			fireEvent.mouseDown(within(form).getByRole("combobox", { name: "AI" }));
+			expect(screen.getByRole("option", { name: "Codex (not installed)" }).getAttribute("aria-disabled")).toBe("true");
+			fireEvent.click(screen.getByRole("option", { name: "Copilot" }));
+			fireEvent.mouseDown(within(form).getByRole("combobox", { name: "Thinking" }));
+			fireEvent.click(await screen.findByRole("option", { name: "max" }));
+			fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+			await within(form).findByText(/Waiting for your agreement on Laptop/);
+			expect(stored.proposed).toEqual({ ...setup, guide: "# New rules", claude: { model: "claude-opus-5-6", effort: "high" }, copilot: { model: "auto", effort: "max" } });
+			expect(within(form).getByText("Sent to the workstation.")).toBeTruthy();
+		});
+
+		it("shows the refused field, on the AI it is about", async () => {
+			server.use(
+				http.get(`${apiUrl}/api/session-setups`, () => HttpResponse.json([workstation])),
+				http.put(`${apiUrl}/api/session-setups/pc`, () =>
+					HttpResponse.json({ title: "invalid", status: 400, errors: { "copilot.model": ["Not a model name."] } }, { status: 400 })
+				)
+			);
+			renderPage();
+			const form = await screen.findByRole("form", { name: "New sessions · Laptop" });
+			fireEvent.change(within(form).getByLabelText("Prompt"), { target: { value: "# New rules" } });
+			fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+
+			expect(await within(form).findByText("Not a model name.")).toBeTruthy();
+			expect(within(form).getByRole("combobox", { name: "AI" }).textContent).toBe("Copilot");
+			expect((within(form).getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe("# New rules");
+		});
+	});
 });
