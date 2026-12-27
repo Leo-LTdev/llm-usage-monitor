@@ -37,7 +37,7 @@ public sealed class AiSessionService(
 		var changed = upload.Sessions.Select(session =>
 		{
 			var previous = stored.GetValueOrDefault((session.Provider, session.Id));
-			var since = previous?.Status == session.Status ? previous.StatusSince
+			var since = previous?.Status == session.Status ? previous.StatusSince + (session.Status == AiSessionStatus.Busy ? Unseen(previous, now) : TimeSpan.Zero)
 				// Closed before the collector followed it: its last answer is the closest known time.
 				: previous is null && session.Status == AiSessionStatus.Closed ? session.LastActivityAt ?? now
 				: now;
@@ -58,8 +58,7 @@ public sealed class AiSessionService(
 		foreach (var session in changed)
 		{
 			if (stored.GetValueOrDefault((session.Provider, session.Id)) is not { Status: AiSessionStatus.Busy } previous || session.Status == AiSessionStatus.Busy) continue;
-			// After a gap, only the time the AI was seen working counts: the workstation may have slept since.
-			var worked = (now - previous.SeenAt > MaxUploadGap ? previous.SeenAt : now) - previous.StatusSince;
+			var worked = now - previous.StatusSince - Unseen(previous, now);
 			if (worked < LongRun) continue;
 			await notifications.Notify(session.Status == AiSessionStatus.Waiting ? NotificationKind.SessionWaiting : NotificationKind.SessionFinished, session.Provider,
 				Detail(session, worked), cancellationToken);
@@ -74,6 +73,12 @@ public sealed class AiSessionService(
 		// shortcut: only the last sessions are shown, page them when older ones are asked for.
 		var recent = all.OrderBy(session => session.Status == AiSessionStatus.Closed).ThenByDescending(session => session.LastActivityAt ?? session.SeenAt).Take(MaxReported).ToList();
 		return new(recent, await machines.GetAll(cancellationToken));
+	}
+
+	/// <summary>The time since the last upload when it is too long: the workstation may have slept, it is not working time.</summary>
+	private static TimeSpan Unseen(AiSession previous, DateTimeOffset now)
+	{
+		return now - previous.SeenAt > MaxUploadGap ? now - previous.SeenAt : TimeSpan.Zero;
 	}
 
 	/// <summary>The title of the session stays out: the notification goes through a third-party server.</summary>

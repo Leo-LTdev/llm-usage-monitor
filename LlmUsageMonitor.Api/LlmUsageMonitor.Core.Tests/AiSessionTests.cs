@@ -65,6 +65,23 @@ public sealed class AiSessionTests
 	}
 
 	[Fact]
+	public async Task A_run_that_goes_on_after_the_sleep_counts_without_it()
+	{
+		await RunFor(4);
+		_harness.Time.Advance(TimeSpan.FromHours(8));
+		await RunFor(1);
+
+		await Upload(Session(AiSessionStatus.Idle));
+		_harness.Sender.Sent.ShouldBeEmpty();
+
+		await RunFor(4);
+		_harness.Time.Advance(TimeSpan.FromHours(8));
+		await RunFor(3);
+		await Upload(Session(AiSessionStatus.Idle));
+		_harness.Sender.Sent.ShouldHaveSingleItem().Body.ShouldContain("Après 6 min de travail.");
+	}
+
+	[Fact]
 	public async Task The_notification_can_be_switched_off()
 	{
 		var stored = _harness.SettingsRepository.Stored!;
