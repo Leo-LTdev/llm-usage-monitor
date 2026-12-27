@@ -1,12 +1,12 @@
 # LLM Usage Monitor
 
-Surveille l'usage des abonnements Claude Code et Codex, et relance une fenêtre d'usage après un reset. Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor) : SQLite et Tailscale à la place de MongoDB et Keycloak.
+Surveille l'usage des abonnements Claude Code, Codex, Gemini (CLI `agy` d'Antigravity) et Copilot, et relance une fenêtre d'usage après un reset. Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor) : SQLite et Tailscale à la place de MongoDB et Keycloak.
 
 Trace des décisions du projet d'origine : [PRD](https://github.com/Elyspio/llm-usage-monitor/issues/19), [map Wayfinder](https://github.com/Elyspio/llm-usage-monitor/issues/1).
 
 ## Lancer et tester
 
-`aspire run` lance l'application en local ; les CLIs `claude` et `codex` doivent être connectés.
+`aspire run` lance l'application en local ; les CLIs suivis (`claude`, `codex`, `agy`) doivent être connectés ; `App:DisabledProviders` coupe les autres.
 
 Build et tests verts en local avant chaque merge : les PRs n'ont pas de CI.
 

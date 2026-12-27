@@ -1,8 +1,8 @@
 # LLM Usage Monitor
 
-Application web qui surveille l'usage des abonnements Claude Code et Codex, et relance une fenêtre d'usage après un reset.
+Application web qui surveille l'usage des abonnements Claude Code, Codex, Gemini (par Antigravity) et Copilot, garde jusqu'à deux ans d'historique, et relance une fenêtre d'usage après un reset.
 
-Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor), pour une seule personne sur un petit serveur (4 Go de RAM, sans Docker) :
+Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor), pour une seule personne sur un petit serveur, avec ou sans Docker :
 
 | Rôle | Origine | Ce fork |
 | --- | --- | --- |
