@@ -20,6 +20,7 @@ Build et tests verts en local avant chaque merge : les PRs n'ont pas de CI.
 - Ce build démarre l'application sans base ni compte : tout service qui ouvre la base à sa construction s'exclut via `OpenApiGeneration.IsRunning`.
 - Schéma SQLite : créé au démarrage par `SqliteStorageInitializer` (`CREATE … IF NOT EXISTS`), sans migration ; une colonne ajoutée à une table existante demande un `ALTER TABLE`.
 - Dépôt public : aucune adresse, aucun compte ni sujet ntfy.
+- Le serveur ne commande jamais un poste : il propose un réglage des sessions, seul `llm-usage review` l'applique, après l'accord donné dans un terminal du poste.
 - CSP de prod : un script inline ou un appel vers un nouvel hôte s'ajoute dans `ProductionHosting.ContentSecurityPolicy`.
 - Le paquet `typescript` du front reste en 6.x : `@hey-api/openapi-ts` utilise l'API JavaScript du compilateur, absente de TypeScript 7.
 - Fixtures des adapters CLI anonymisées (aucun token, id de compte ni email). Après une mise à jour des vrais CLIs, valider leur comportement à la main.

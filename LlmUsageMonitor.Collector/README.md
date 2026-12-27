@@ -30,6 +30,7 @@ The Linux binary needs `libatomic1` (`apt install libatomic1`), like the officia
 | Command                                                    | Effect                                                                 |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------- |
 | `sync`                                                     | Uploads the changed hours and the sessions (what the schedule runs)    |
+| `review`                                                   | Shows the change of prompt, model and effort proposed in the monitor   |
 | `status`                                                   | Workstation, session, last run and error, pending hours, installation  |
 | `config`, `config set <key> <value>`, `config unset <key>` | `apiBaseUrl`, `machineName` (hostname when empty)                      |
 | `install` / `uninstall [--purge]`                          | Stable copy + schedule / both removed (`--purge`: the data folder too) |
@@ -39,6 +40,12 @@ The Linux binary needs `libatomic1` (`apt install libatomic1`), like the officia
 
 There is no sign-in: the monitor is only reachable through Tailscale, which tells it the account of the workstation. The workstation must be signed in with the account set in `Tailscale:Login`, without a tag. The usage is only sent over `https` (`http` for this machine only).
 
+## Prompt, model and effort of the new sessions
+
+Each sync also sends what the new AI sessions of the workstation start with: the prompt in `~/.claude/guide.md`, and the default model and effort of Claude Code, Codex, the Copilot CLI and the Antigravity CLI. A change made in the settings of the monitor comes back as a proposal, announced once by a desktop notification on Linux.
+
+**A proposal is never applied by the schedule.** `llm-usage review` shows every line that changes and only writes it after a `y` typed in a terminal: whoever takes over the monitor cannot instruct the AI sessions of the workstation. A prompt with invisible or control characters is refused. The other settings of each file are kept, and instructions already written for another assistant are left as they are.
+
 ## Data folder
 
 `%LOCALAPPDATA%\elyspio\llm-usage` on Windows, `$XDG_DATA_HOME/elyspio/llm-usage` (default `~/.local/share/elyspio/llm-usage`) on Linux. `LLM_USAGE_DATA_DIR` overrides it; such a custom folder never takes over the Elytools data.
@@ -47,6 +54,8 @@ There is no sign-in: the monitor is only reachable through Tailscale, which tell
 | --------------------------- | --------------------------------------------------------------------------- |
 | `machine-id`                | Stable workstation id, generated once                                       |
 | `state.json`, `status.json` | Read offsets, hourly totals not uploaded yet; last run                      |
+| `proposal.json`             | Last proposal announced, so that it is announced once                       |
+| `previous-guide.md`         | The prompt replaced by the last accepted proposal                           |
 | `sync.lock`                 | One sync at a time; taken over when its process is gone or after 15 minutes |
 | `config.json`               | CLI settings                                                                |
 | `install.json`              | Where `install` put the executable and which scheduler runs it              |

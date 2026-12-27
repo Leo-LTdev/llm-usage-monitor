@@ -25,6 +25,17 @@ L'onglet Sessions liste les sessions Claude Code des postes : au travail, en att
 - Sous Linux avec systemd, l'état est envoyé dès qu'il change ; ailleurs, chaque minute. Un poste installé avant le collecteur 0.9 doit relancer `llm-usage install`.
 - Codex, Copilot et Gemini ne sont pas suivis ici, ni les sessions lancées dans le cloud.
 
+## Nouvelles sessions
+
+Les Réglages ont une case par poste : le prompt que chaque nouvelle session d'IA lit en premier, et pour chaque IA son modèle et son niveau de réflexion par défaut.
+
+Un changement fait dans la page n'est qu'une proposition : le poste prévient, et rien n'est appliqué avant d'être relu et accepté sur ce poste, avec `llm-usage review`. Quelqu'un qui prendrait le contrôle du serveur ne peut donc pas donner d'ordres aux IA des postes.
+
+- Il faut le collecteur 0.10 ou plus récent sur le poste, après la mise à jour du serveur.
+- Le prompt est écrit dans `~/.claude/guide.md`, importé par `CLAUDE.md` ; Codex, Copilot et Gemini le lisent par un lien. Des consignes déjà présentes dans leur fichier ne sont jamais remplacées.
+- L'application Claude garde le modèle et le niveau choisis dans sa fenêtre : ces deux réglages valent pour Claude Code dans un terminal. Le prompt vaut pour les deux.
+- Les sessions lancées dans le cloud ne lisent rien de tout cela.
+
 ## Lancer en local
 
 ```sh
