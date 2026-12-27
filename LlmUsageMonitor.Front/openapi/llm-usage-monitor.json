@@ -5,6 +5,67 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/sessions": {
+      "get": {
+        "tags": [
+          "AiSessions"
+        ],
+        "operationId": "GetAiSessions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSessionReport"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AiSessions"
+        ],
+        "operationId": "UploadAiSessions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSessionUpload"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSessionUpload"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSessionUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/history": {
       "get": {
         "tags": [
@@ -678,6 +739,203 @@
   },
   "components": {
     "schemas": {
+      "AiSession": {
+        "required": [
+          "machineId",
+          "provider",
+          "id",
+          "name",
+          "status",
+          "waitingFor",
+          "statusSince",
+          "openedAt",
+          "lastActivityAt",
+          "seenAt",
+          "tokens",
+          "costUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "machineId": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiSessionStatus"
+          },
+          "waitingFor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusSince": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "openedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "seenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenCounts"
+          },
+          "costUsd": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "AiSessionModelUsage": {
+        "required": [
+          "model",
+          "tokens"
+        ],
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenCounts"
+          }
+        }
+      },
+      "AiSessionReport": {
+        "required": [
+          "sessions",
+          "machines"
+        ],
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiSession"
+            }
+          },
+          "machines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageMachine"
+            }
+          }
+        }
+      },
+      "AiSessionStatus": {
+        "enum": [
+          "busy",
+          "waiting",
+          "idle",
+          "closed"
+        ]
+      },
+      "AiSessionUpload": {
+        "required": [
+          "machineId",
+          "machineName",
+          "sessions"
+        ],
+        "type": "object",
+        "properties": {
+          "machineId": {
+            "type": "string"
+          },
+          "machineName": {
+            "type": "string"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiSessionUploadItem"
+            }
+          }
+        }
+      },
+      "AiSessionUploadItem": {
+        "required": [
+          "provider",
+          "id",
+          "name",
+          "status",
+          "waitingFor",
+          "openedAt",
+          "lastActivityAt",
+          "models"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Provider"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AiSessionStatus"
+          },
+          "waitingFor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastActivityAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiSessionModelUsage"
+            }
+          }
+        }
+      },
       "BilledCost": {
         "required": [
           "input",
@@ -835,6 +1093,10 @@
           "longReset": {
             "type": "boolean",
             "default": true
+          },
+          "sessionFinished": {
+            "type": "boolean",
+            "default": true
           }
         }
       },
@@ -884,7 +1146,9 @@
           "authExpiring",
           "resetCreditSucceeded",
           "resetCreditFailed",
-          "longReset"
+          "longReset",
+          "sessionFinished",
+          "sessionWaiting"
         ]
       },
       "NotificationSendFailure": {
@@ -2097,6 +2361,9 @@
     }
   },
   "tags": [
+    {
+      "name": "AiSessions"
+    },
     {
       "name": "Dashboard"
     },

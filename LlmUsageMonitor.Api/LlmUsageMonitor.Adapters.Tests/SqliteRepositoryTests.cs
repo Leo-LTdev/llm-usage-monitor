@@ -312,6 +312,8 @@ public sealed class SqliteRepositoryTests(SqliteFixture sqlite) : IClassFixture<
 		var pending = new ResetCreditRun("pending", Provider.Codex, "credit", true, null, Now, null, ResetCreditRunStatus.Running);
 		await credits.Start(pending, Token);
 		await credits.Start(pending with { Id = "ended", Status = ResetCreditRunStatus.Succeeded, EndedAt = Now }, Token);
+		var sessions = services.GetRequiredService<IAiSessionRepository>();
+		await sessions.Save([new("pc-1", Provider.Claude, "s1", null, AiSessionStatus.Closed, null, Now, null, null, Now, TokenCounts.Zero, null)], Token);
 		var retention = services.GetServices<IHostedService>().OfType<SqliteRetention>().Single();
 
 		time.SetUtcNow(Now.AddDays(729));
@@ -319,6 +321,7 @@ public sealed class SqliteRepositoryTests(SqliteFixture sqlite) : IClassFixture<
 		(await snapshots.GetHistory(null, null, Now, Now.AddDays(1), TimeSpan.FromMinutes(1), false, Token)).ShouldHaveSingleItem().Points.Count.ShouldBe(2);
 		(await resets.GetLast(Provider.Codex, "codex/primary", Token)).ShouldNotBeNull();
 		(await runs.GetRecent(10, Token)).ShouldHaveSingleItem();
+		(await sessions.Get(null, Token)).ShouldHaveSingleItem();
 
 		time.SetUtcNow(Now.AddDays(730).AddMinutes(1));
 		await retention.Purge(Token);
@@ -327,6 +330,7 @@ public sealed class SqliteRepositoryTests(SqliteFixture sqlite) : IClassFixture<
 		(await resets.GetLast(Provider.Codex, "codex/primary", Token)).ShouldBeNull();
 		(await runs.GetRecent(10, Token)).ShouldBeEmpty();
 		(await credits.GetRecent(Provider.Codex, 10, Token)).ShouldHaveSingleItem().Id.ShouldBe("pending");
+		(await sessions.Get(null, Token)).ShouldBeEmpty();
 	}
 
 	[Fact]

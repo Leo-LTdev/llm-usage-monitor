@@ -25,6 +25,7 @@ internal sealed class SqliteRetention(SqliteDatabase database, IOptions<AppConfi
 			DELETE FROM resets WHERE detected_at < $limit;
 			DELETE FROM trigger_runs WHERE started_at < $limit;
 			DELETE FROM reset_credit_runs WHERE ended_at < $limit;
+			DELETE FROM ai_sessions WHERE seen_at < $limit;
 			""", cancellationToken, ("$limit", limit));
 		logger.LogInformation("{Count} expired rows purged", deleted);
 	}

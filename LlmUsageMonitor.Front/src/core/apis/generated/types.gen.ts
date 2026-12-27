@@ -4,6 +4,50 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type AiSession = {
+    machineId: string;
+    provider: Provider;
+    id: string;
+    name: null | string;
+    status: AiSessionStatus;
+    waitingFor: null | string;
+    statusSince: string;
+    openedAt: null | string;
+    lastActivityAt: null | string;
+    seenAt: string;
+    tokens: TokenCounts;
+    costUsd: null | number;
+};
+
+export type AiSessionModelUsage = {
+    model: string;
+    tokens: TokenCounts;
+};
+
+export type AiSessionReport = {
+    sessions: Array<AiSession>;
+    machines: Array<UsageMachine>;
+};
+
+export type AiSessionStatus = 'busy' | 'waiting' | 'idle' | 'closed';
+
+export type AiSessionUpload = {
+    machineId: string;
+    machineName: string;
+    sessions: Array<AiSessionUploadItem>;
+};
+
+export type AiSessionUploadItem = {
+    provider: Provider;
+    id: string;
+    name: null | string;
+    status: AiSessionStatus;
+    waitingFor: null | string;
+    openedAt: null | string;
+    lastActivityAt: null | string;
+    models: Array<AiSessionModelUsage>;
+};
+
 export type BilledCost = {
     input: number;
     cacheRead: number;
@@ -43,6 +87,7 @@ export type NotificationEvents = {
     resetCreditSucceeded?: boolean;
     resetCreditFailed?: boolean;
     longReset?: boolean;
+    sessionFinished?: boolean;
 };
 
 export type NotificationEventsByProvider = {
@@ -52,7 +97,7 @@ export type NotificationEventsByProvider = {
     gemini?: null | NotificationEvents;
 };
 
-export type NotificationKind = 'triggerFailed' | 'authExpired' | 'readFailed' | 'reset' | 'triggerSucceeded' | 'recovered' | 'authExpiring' | 'resetCreditSucceeded' | 'resetCreditFailed' | 'longReset';
+export type NotificationKind = 'triggerFailed' | 'authExpired' | 'readFailed' | 'reset' | 'triggerSucceeded' | 'recovered' | 'authExpiring' | 'resetCreditSucceeded' | 'resetCreditFailed' | 'longReset' | 'sessionFinished' | 'sessionWaiting';
 
 export type NotificationSendFailure = {
     at: string;
@@ -319,6 +364,47 @@ export type ValidationProblemDetails = {
         [key: string]: Array<string>;
     };
 };
+
+export type GetAiSessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/sessions';
+};
+
+export type GetAiSessionsResponses = {
+    /**
+     * OK
+     */
+    200: AiSessionReport;
+};
+
+export type GetAiSessionsResponse = GetAiSessionsResponses[keyof GetAiSessionsResponses];
+
+export type UploadAiSessionsData = {
+    body: AiSessionUpload;
+    path?: never;
+    query?: never;
+    url: '/api/sessions';
+};
+
+export type UploadAiSessionsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ValidationProblemDetails;
+};
+
+export type UploadAiSessionsError = UploadAiSessionsErrors[keyof UploadAiSessionsErrors];
+
+export type UploadAiSessionsResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UploadAiSessionsResponse = UploadAiSessionsResponses[keyof UploadAiSessionsResponses];
 
 export type GetHistoryData = {
     body?: never;

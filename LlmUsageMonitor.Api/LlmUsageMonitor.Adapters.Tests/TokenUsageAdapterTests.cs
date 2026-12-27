@@ -52,6 +52,21 @@ public sealed class TokenUsageRepositoryTests(SqliteFixture sqlite) : IClassFixt
 	}
 
 	[Fact]
+	public async Task A_session_is_replaced_by_its_key_and_read_back_by_workstation()
+	{
+		await using var services = await sqlite.CreateServices();
+		var sessions = services.GetRequiredService<IAiSessionRepository>();
+		var open = new AiSession("pc-1", Provider.Claude, "s1", "Home server", AiSessionStatus.Waiting, "permission prompt", Hour, Hour.AddHours(-1), Hour, Hour, new(1, 2, 3, 4), 1.5);
+		var bare = new AiSession("pc-2", Provider.Claude, "s1", null, AiSessionStatus.Closed, null, Hour, null, null, Hour, TokenCounts.Zero, null);
+
+		await sessions.Save([open, bare], Token);
+		await sessions.Save([open with { Status = AiSessionStatus.Idle, WaitingFor = null }], Token);
+
+		(await sessions.Get("pc-1", Token)).ShouldHaveSingleItem().ShouldBe(open with { Status = AiSessionStatus.Idle, WaitingFor = null });
+		(await sessions.Get(null, Token)).ShouldContain(bare);
+	}
+
+	[Fact]
 	public async Task A_billed_cost_keeps_its_split_by_token_type()
 	{
 		await using var services = await sqlite.CreateServices();

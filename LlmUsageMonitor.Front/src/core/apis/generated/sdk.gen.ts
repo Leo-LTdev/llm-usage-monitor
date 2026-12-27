@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ConsumeResetCreditData, ConsumeResetCreditErrors, ConsumeResetCreditResponses, GetDashboardData, GetDashboardResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetNotificationSettingsData, GetNotificationSettingsResponses, GetPollingSettingsData, GetPollingSettingsResponses, GetResetCreditSettingsData, GetResetCreditSettingsResponses, GetTokenUsageData, GetTokenUsageErrors, GetTokenUsageResponses, GetTriggerRunData, GetTriggerRunErrors, GetTriggerRunResponses, GetTriggerSettingsData, GetTriggerSettingsResponses, SendTestNotificationData, SendTestNotificationErrors, SendTestNotificationResponses, TriggerProviderData, TriggerProviderErrors, TriggerProviderResponses, UpdateNotificationSettingsData, UpdateNotificationSettingsErrors, UpdateNotificationSettingsResponses, UpdatePollingSettingsData, UpdatePollingSettingsErrors, UpdatePollingSettingsResponses, UpdateResetCreditSettingsData, UpdateResetCreditSettingsErrors, UpdateResetCreditSettingsResponses, UpdateTriggerSettingsData, UpdateTriggerSettingsErrors, UpdateTriggerSettingsResponses, UploadTokenUsageData, UploadTokenUsageErrors, UploadTokenUsageResponses } from './types.gen';
+import type { ConsumeResetCreditData, ConsumeResetCreditErrors, ConsumeResetCreditResponses, GetAiSessionsData, GetAiSessionsResponses, GetDashboardData, GetDashboardResponses, GetHistoryData, GetHistoryErrors, GetHistoryResponses, GetNotificationSettingsData, GetNotificationSettingsResponses, GetPollingSettingsData, GetPollingSettingsResponses, GetResetCreditSettingsData, GetResetCreditSettingsResponses, GetTokenUsageData, GetTokenUsageErrors, GetTokenUsageResponses, GetTriggerRunData, GetTriggerRunErrors, GetTriggerRunResponses, GetTriggerSettingsData, GetTriggerSettingsResponses, SendTestNotificationData, SendTestNotificationErrors, SendTestNotificationResponses, TriggerProviderData, TriggerProviderErrors, TriggerProviderResponses, UpdateNotificationSettingsData, UpdateNotificationSettingsErrors, UpdateNotificationSettingsResponses, UpdatePollingSettingsData, UpdatePollingSettingsErrors, UpdatePollingSettingsResponses, UpdateResetCreditSettingsData, UpdateResetCreditSettingsErrors, UpdateResetCreditSettingsResponses, UpdateTriggerSettingsData, UpdateTriggerSettingsErrors, UpdateTriggerSettingsResponses, UploadAiSessionsData, UploadAiSessionsErrors, UploadAiSessionsResponses, UploadTokenUsageData, UploadTokenUsageErrors, UploadTokenUsageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,17 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+export const getAiSessions = <ThrowOnError extends boolean = false>(options?: Options<GetAiSessionsData, ThrowOnError>): RequestResult<GetAiSessionsResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetAiSessionsResponses, unknown, ThrowOnError>({ url: '/api/sessions', ...options });
+
+export const uploadAiSessions = <ThrowOnError extends boolean = false>(options: Options<UploadAiSessionsData, ThrowOnError>): RequestResult<UploadAiSessionsResponses, UploadAiSessionsErrors, ThrowOnError> => (options.client ?? client).post<UploadAiSessionsResponses, UploadAiSessionsErrors, ThrowOnError>({
+    url: '/api/sessions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 export const getHistory = <ThrowOnError extends boolean = false>(options?: Options<GetHistoryData, ThrowOnError>): RequestResult<GetHistoryResponses, GetHistoryErrors, ThrowOnError> => (options?.client ?? client).get<GetHistoryResponses, GetHistoryErrors, ThrowOnError>({ url: '/api/history', ...options });
 

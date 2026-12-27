@@ -96,6 +96,8 @@ public sealed class NotificationService(
 			NotificationKind.LongReset => ($"{name} : reset détecté", NotificationPriority.Default, "arrows_counterclockwise"),
 			NotificationKind.TriggerSucceeded => ($"{name} : nouveau cycle ouvert", NotificationPriority.Default, "white_check_mark"),
 			NotificationKind.AuthExpiring => ($"{name} : connexion bientôt expirée", NotificationPriority.High, "hourglass_flowing_sand"),
+			NotificationKind.SessionFinished => ($"{name} : l'IA a terminé", NotificationPriority.Default, "checkered_flag"),
+			NotificationKind.SessionWaiting => ($"{name} : l'IA a besoin de toi", NotificationPriority.High, "raised_hand"),
 			_ => ($"{name} : rétabli", NotificationPriority.Default, "green_heart")
 		};
 		return new(title, NotificationDetail.Sanitize(detail), priority, [tag], appConfig.Value.PublicUrl);

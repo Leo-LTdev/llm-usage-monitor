@@ -106,6 +106,15 @@ public interface IUsageMachineRepository
 	Task<IReadOnlyList<UsageMachine>> GetAll(CancellationToken cancellationToken);
 }
 
+public interface IAiSessionRepository
+{
+	/// <summary>Writes each session in place of the stored one.</summary>
+	Task Save(IReadOnlyList<AiSession> sessions, CancellationToken cancellationToken);
+
+	/// <summary>Returns the sessions of a workstation, or all of them.</summary>
+	Task<IReadOnlyList<AiSession>> Get(string? machineId, CancellationToken cancellationToken);
+}
+
 public interface IModelPriceRepository
 {
 	/// <summary>Writes each price in place of the stored one; models absent from the list keep their last price.</summary>

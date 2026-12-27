@@ -35,6 +35,7 @@ public sealed class SqliteAdapterModule : IModule
 		services.AddSingleton<ISettingsRepository, SettingsRepository>();
 		services.AddSingleton<ITokenUsageRepository, TokenUsageRepository>();
 		services.AddSingleton<IUsageMachineRepository, UsageMachineRepository>();
+		services.AddSingleton<IAiSessionRepository, AiSessionRepository>();
 		services.AddSingleton<IModelPriceRepository, ModelPriceRepository>();
 
 		services.AddDataProtection().SetApplicationName("llm-usage-monitor");

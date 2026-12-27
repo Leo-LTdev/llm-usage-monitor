@@ -100,6 +100,17 @@ public interface ITokenUsageService
 }
 
 /// <summary>
+///     The AI sessions uploaded by the workstations.
+/// </summary>
+public interface IAiSessionService
+{
+	/// <summary>Stores the sessions, closes the missing ones and notifies the end of the long runs. Fails with <see cref="RequestInvalid" /> on invalid input.</summary>
+	Task<Result<Unit>> Upload(AiSessionUpload upload, CancellationToken cancellationToken);
+
+	Task<AiSessionReport> Get(CancellationToken cancellationToken);
+}
+
+/// <summary>
 ///     Keeps the model prices up to date from the public price table.
 /// </summary>
 public interface IModelPriceService

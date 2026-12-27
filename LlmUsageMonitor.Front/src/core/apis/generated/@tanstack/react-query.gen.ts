@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { consumeResetCredit, getDashboard, getHistory, getNotificationSettings, getPollingSettings, getResetCreditSettings, getTokenUsage, getTriggerRun, getTriggerSettings, type Options, sendTestNotification, triggerProvider, updateNotificationSettings, updatePollingSettings, updateResetCreditSettings, updateTriggerSettings, uploadTokenUsage } from '../sdk.gen';
-import type { ConsumeResetCreditData, ConsumeResetCreditError, ConsumeResetCreditResponse, GetDashboardData, GetDashboardResponse, GetHistoryData, GetHistoryError, GetHistoryResponse, GetNotificationSettingsData, GetNotificationSettingsResponse, GetPollingSettingsData, GetPollingSettingsResponse, GetResetCreditSettingsData, GetResetCreditSettingsResponse, GetTokenUsageData, GetTokenUsageError, GetTokenUsageResponse, GetTriggerRunData, GetTriggerRunError, GetTriggerRunResponse, GetTriggerSettingsData, GetTriggerSettingsResponse, SendTestNotificationData, SendTestNotificationError, SendTestNotificationResponse, TriggerProviderData, TriggerProviderError, TriggerProviderResponse, UpdateNotificationSettingsData, UpdateNotificationSettingsError, UpdateNotificationSettingsResponse, UpdatePollingSettingsData, UpdatePollingSettingsError, UpdatePollingSettingsResponse, UpdateResetCreditSettingsData, UpdateResetCreditSettingsError, UpdateResetCreditSettingsResponse, UpdateTriggerSettingsData, UpdateTriggerSettingsError, UpdateTriggerSettingsResponse, UploadTokenUsageData, UploadTokenUsageError, UploadTokenUsageResponse } from '../types.gen';
+import { consumeResetCredit, getAiSessions, getDashboard, getHistory, getNotificationSettings, getPollingSettings, getResetCreditSettings, getTokenUsage, getTriggerRun, getTriggerSettings, type Options, sendTestNotification, triggerProvider, updateNotificationSettings, updatePollingSettings, updateResetCreditSettings, updateTriggerSettings, uploadAiSessions, uploadTokenUsage } from '../sdk.gen';
+import type { ConsumeResetCreditData, ConsumeResetCreditError, ConsumeResetCreditResponse, GetAiSessionsData, GetAiSessionsResponse, GetDashboardData, GetDashboardResponse, GetHistoryData, GetHistoryError, GetHistoryResponse, GetNotificationSettingsData, GetNotificationSettingsResponse, GetPollingSettingsData, GetPollingSettingsResponse, GetResetCreditSettingsData, GetResetCreditSettingsResponse, GetTokenUsageData, GetTokenUsageError, GetTokenUsageResponse, GetTriggerRunData, GetTriggerRunError, GetTriggerRunResponse, GetTriggerSettingsData, GetTriggerSettingsResponse, SendTestNotificationData, SendTestNotificationError, SendTestNotificationResponse, TriggerProviderData, TriggerProviderError, TriggerProviderResponse, UpdateNotificationSettingsData, UpdateNotificationSettingsError, UpdateNotificationSettingsResponse, UpdatePollingSettingsData, UpdatePollingSettingsError, UpdatePollingSettingsResponse, UpdateResetCreditSettingsData, UpdateResetCreditSettingsError, UpdateResetCreditSettingsResponse, UpdateTriggerSettingsData, UpdateTriggerSettingsError, UpdateTriggerSettingsResponse, UploadAiSessionsData, UploadAiSessionsError, UploadAiSessionsResponse, UploadTokenUsageData, UploadTokenUsageError, UploadTokenUsageResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -37,6 +37,35 @@ const createQueryKey = <TOptions extends Options>(id: string, options?: TOptions
         params.query = options.query;
     }
     return [params];
+};
+
+export const getAiSessionsQueryKey = (options?: Options<GetAiSessionsData>) => createQueryKey('getAiSessions', options);
+
+export const getAiSessionsOptions = (options?: Options<GetAiSessionsData>) => queryOptions<GetAiSessionsResponse, DefaultError, GetAiSessionsResponse, ReturnType<typeof getAiSessionsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getAiSessions({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getAiSessionsQueryKey(options)
+});
+
+export const uploadAiSessionsMutation = (options?: Partial<Options<UploadAiSessionsData>>): UseMutationOptions<UploadAiSessionsResponse, UploadAiSessionsError, Options<UploadAiSessionsData>> => {
+    const mutationOptions: UseMutationOptions<UploadAiSessionsResponse, UploadAiSessionsError, Options<UploadAiSessionsData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await uploadAiSessions({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
 };
 
 export const getHistoryQueryKey = (options?: Options<GetHistoryData>) => createQueryKey('getHistory', options);

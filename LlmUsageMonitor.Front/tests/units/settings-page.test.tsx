@@ -205,6 +205,15 @@ describe("SettingsPage", () => {
 			});
 	});
 
+	it("notifies the end of the long runs of Claude only, on by default for older settings", async () => {
+		renderPage();
+		const table = await screen.findByRole("table", { name: "Notified events per provider" });
+		const row = within(table).getByRole("row", { name: /^Session/ });
+
+		expect((within(row).getByRole("switch") as HTMLInputElement).checked).toBe(true);
+		expect(within(row).getByRole("switch").getAttribute("aria-label")).toMatch(/Claude$/);
+	});
+
 	it("shows the saved values when coming back to the page", async () => {
 		polling = { claudeIntervalMinutes: 3, codexIntervalMinutes: 3 };
 		const queryClient = testQueryClient();

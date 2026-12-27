@@ -135,8 +135,9 @@ public sealed record NotificationSettings(
 
 /// <param name="Reset">The reset of a window shorter than a day: the 5-hour session.</param>
 /// <param name="LongReset">The reset of a window of a day or more: weekly, monthly. Absent from the settings saved before it: notified.</param>
+/// <param name="SessionFinished">The end of a long run of a session, or its wait for the user. Absent from the settings saved before it: notified.</param>
 public sealed record NotificationEvents(bool TriggerFailed, bool AuthExpired, bool ReadFailed, bool Reset, bool TriggerSucceeded, bool Recovered,
-	bool ResetCreditSucceeded = true, bool ResetCreditFailed = true, bool LongReset = true)
+	bool ResetCreditSucceeded = true, bool ResetCreditFailed = true, bool LongReset = true, bool SessionFinished = true)
 {
 	public static NotificationEvents Default => new(true, true, true, false, true, true);
 
@@ -154,6 +155,7 @@ public sealed record NotificationEvents(bool TriggerFailed, bool AuthExpired, bo
 			NotificationKind.Recovered => Recovered,
 			NotificationKind.ResetCreditSucceeded => ResetCreditSucceeded,
 			NotificationKind.ResetCreditFailed => ResetCreditFailed,
+			NotificationKind.SessionFinished or NotificationKind.SessionWaiting => SessionFinished,
 			_ => false
 		};
 	}
@@ -203,7 +205,13 @@ public enum NotificationKind
 	ResetCreditFailed,
 
 	/// <summary>The reset of a window of a day or more; <see cref="Reset" /> covers the shorter ones.</summary>
-	LongReset
+	LongReset,
+
+	/// <summary>The AI of a session worked for a while and is done.</summary>
+	SessionFinished,
+
+	/// <summary>The AI of a session worked for a while and now needs the user.</summary>
+	SessionWaiting
 }
 
 /// <summary>

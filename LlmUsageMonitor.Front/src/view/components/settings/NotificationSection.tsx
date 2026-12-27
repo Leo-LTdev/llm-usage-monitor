@@ -36,14 +36,21 @@ const defaultEvents: NotificationEvents = {
 	recovered: true,
 	resetCreditSucceeded: true,
 	resetCreditFailed: true,
+	sessionFinished: true,
 };
 
-/** Copilot and Gemini are monitored only: never triggered, without earned resets nor 5 h window. */
+/** Copilot and Gemini are monitored only: never triggered, without earned resets nor 5 h window. Only Claude Code tells its sessions. */
 const appliesTo = (event: keyof NotificationEvents, provider: Provider) =>
-	(provider !== "copilot" && provider !== "gemini") || !["reset", "triggerFailed", "triggerSucceeded", "resetCreditSucceeded", "resetCreditFailed"].includes(event);
+	event === "sessionFinished"
+		? provider === "claude"
+		: (provider !== "copilot" && provider !== "gemini") || !["reset", "triggerFailed", "triggerSucceeded", "resetCreditSucceeded", "resetCreditFailed"].includes(event);
 
-/** Settings saved before the weekly reset event notify it, as the server does. */
-const withDefaults = (events: NotificationEvents): NotificationEvents => ({ ...events, longReset: events.longReset ?? true });
+/** Settings saved before these events notify them, as the server does. */
+const withDefaults = (events: NotificationEvents): NotificationEvents => ({
+	...events,
+	longReset: events.longReset ?? true,
+	sessionFinished: events.sessionFinished ?? true,
+});
 
 const eventLabels: Record<keyof NotificationEvents, string> = {
 	triggerFailed: "Automatic trigger failed",
@@ -55,6 +62,7 @@ const eventLabels: Record<keyof NotificationEvents, string> = {
 	recovered: "Back to normal",
 	resetCreditSucceeded: "Earned reset consumed",
 	resetCreditFailed: "Earned reset failed or refused",
+	sessionFinished: "Session · done or waiting",
 };
 
 export function NotificationSection({ settings }: { settings: NotificationSettingsView }) {
