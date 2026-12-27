@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import packageJson from "../../package.json" with { type: "json" };
 import { LlmUsageCollector } from "../collector";
+import { readJson, writeJsonAtomic } from "../files";
 import { readLockOwner } from "../lock";
 import { migrateLegacyData } from "../migration";
 import { defaultDataDir, env } from "../paths";
+import { applySetup, describeChanges, findSetupError, readSetup } from "../setup";
 import { CONFIG_KEYS, isConfigKey, loadConfig, setConfigValue } from "./config";
 import { cleanupPreviousExecutable, install, readInstallRecord, uninstall, writeInstallRecord } from "./install";
 import { FileLogger } from "./log";
-import { isStandalone } from "./process";
+import { isStandalone, run } from "./process";
 import { compareVersions, findLatestRelease, installRelease } from "./update";
 
 const VERSION = packageJson.version;
@@ -21,6 +24,7 @@ const HELP = `llm-usage ${VERSION}: uploads the Claude Code and Codex token usag
 Usage: llm-usage <command>
 
   sync                       Read the new session log lines and upload the usage (what the schedule runs)
+  review                     Show the change of prompt, model and effort proposed in the monitor, and apply it once accepted
   status                     Workstation, session, last run, installation
   config                     Show the settings
   config set <key> <value>   Keys: ${CONFIG_KEYS.join(", ")}
@@ -61,8 +65,13 @@ async function main(argv: string[]): Promise<number> {
 			const result = await collector.sync();
 			logger.info("Sync finished", result);
 			if (result.outcome === "failed") return fail(result.error ?? "Sync failed");
+			// The usage matters more: a monitor without this route, or settings it cannot read, do not fail the sync.
+			if (result.outcome === "uploaded")
+				await announceProposal(collector).catch((error: Error) => logger.warn("Cannot exchange the setup of the sessions", { error: error.message }));
 			return print(result.outcome === "locked" ? "Another sync of this workstation is running, skipped." : "Usage uploaded.");
 		}
+		case "review":
+			return await review(config);
 		case "status":
 			return await status(config);
 		case "config":
@@ -85,6 +94,36 @@ async function main(argv: string[]): Promise<number> {
 		default:
 			return fail(`Unknown command: ${command}\n\n${HELP}`);
 	}
+}
+
+/** Tells the user once about each proposal; it is only applied by `review`. */
+async function announceProposal(collector: LlmUsageCollector) {
+	const file = path.join(dataDir, "proposal.json");
+	const proposed = await collector.exchangeSetup(await readSetup());
+	if (JSON.stringify(proposed) === JSON.stringify((await readJson(file)) ?? null)) return;
+	await writeJsonAtomic(file, proposed, 0o600);
+	// shortcut: Linux only, the Settings page of the monitor says it too.
+	if (proposed && process.platform === "linux")
+		await run("notify-send", ["--app-name=LLM Usage Monitor", "Change waiting for your sessions", "To see it and accept it: llm-usage review"]);
+}
+
+async function review(config: Awaited<ReturnType<typeof loadConfig>>["config"]) {
+	if (!process.stdin.isTTY || !interactive) return fail("Run `llm-usage review` in a terminal: it needs your answer.");
+	const collector = new LlmUsageCollector({ holder: "cli", dataDir, getSettings: () => config });
+	const current = await readSetup();
+	const proposed = await collector.exchangeSetup(current);
+	if (!proposed) return print("Nothing to review.");
+
+	const error = findSetupError(proposed);
+	if (error) return fail(`Refused: ${error}. Send the change again from the monitor; if you did not make it, someone else has access to it.`);
+	console.log(`Proposed in the monitor for your new AI sessions:\n\n${describeChanges(current, proposed).join("\n") || "Nothing this workstation can apply."}\n`);
+	const terminal = createInterface({ input: process.stdin, output: process.stdout });
+	const accepted = /^y(es)?$/i.test((await terminal.question("Did you make this change, and do you accept it? [y/N] ")).trim());
+	terminal.close();
+
+	const warnings = accepted ? await applySetup(current, proposed, path.join(dataDir, "previous-guide.md")) : [];
+	await collector.exchangeSetup(await readSetup(), proposed);
+	return print([accepted ? "Applied: the next sessions use it." : "Declined, nothing changed.", ...warnings].join("\n"));
 }
 
 async function status(config: Awaited<ReturnType<typeof loadConfig>>["config"]) {

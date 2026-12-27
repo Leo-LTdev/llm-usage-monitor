@@ -23,6 +23,7 @@ import {
 } from "./parser";
 import { defaultDataDir, defaultLogSources } from "./paths";
 import { listOpenClaudeSessions, type OpenSession } from "./sessions";
+import type { SessionSetup } from "./setup";
 import type { CollectorLogger, CollectorSettings, CollectorStatus, LlmTokenCounts, LogSource, PersistedStatus, SyncResult } from "./types";
 import { secureFetch } from "./secure-fetch";
 
@@ -138,6 +139,15 @@ export class LlmUsageCollector {
 		return readOrCreateMachineId(this.dataDir);
 	}
 
+	/**
+	 * Sends what the new AI sessions of the workstation start with and returns the change waiting for the user, never applied
+	 * here. <answered>: the proposal the user has just accepted or declined.
+	 */
+	async exchangeSetup(setup: SessionSetup, answered?: SessionSetup): Promise<SessionSetup | null> {
+		const response = await this.post("session-setups", { setup, answered });
+		return ((await response.json()) as { proposed: SessionSetup | null }).proposed;
+	}
+
 	private async run(): Promise<SyncResult> {
 		const release = await acquireLock(path.join(this.dataDir, "sync.lock"), this.options.holder, { now: this.now });
 		if (!release) {
@@ -247,7 +257,7 @@ export class LlmUsageCollector {
 	}
 
 	/** Sends the body with the identity of the workstation. */
-	private async post(route: string, body: object) {
+	private async post(route: string, body: object): Promise<Response> {
 		const { apiBaseUrl, machineName } = await this.options.getSettings();
 		const baseUrl = apiBaseUrl.trim().replace(/\/$/, "");
 		if (!baseUrl) throw new Error("LLM Usage Monitor URL is not configured");
@@ -257,7 +267,7 @@ export class LlmUsageCollector {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ machineId: await this.getMachineId(), machineName: machineName.trim() || os.hostname(), ...body }),
 		});
-		if (response.ok) return;
+		if (response.ok) return response;
 
 		const text = await response.text();
 		const hint = response.status === 401 || response.status === 403 ? " (this workstation must be signed in to Tailscale with the account of the monitor, without a tag)" : "";

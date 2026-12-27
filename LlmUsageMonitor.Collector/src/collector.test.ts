@@ -21,6 +21,7 @@ let uploads: { url?: string; authorization?: string; body: Upload }[];
 let openSessions: OpenSession[] | undefined;
 let onUpload: ((url?: string) => void) | undefined;
 let responseStatus: number;
+let responseBody: string;
 
 const now = Date.parse("2026-10-01T12:03:00.000Z");
 
@@ -56,13 +57,14 @@ beforeEach(async () => {
 	openSessions = undefined;
 	onUpload = undefined;
 	responseStatus = 204;
+	responseBody = "nope";
 	server = http.createServer((request, response) => {
 		let body = "";
 		request.on("data", (chunk: Buffer) => (body += chunk.toString()));
 		request.on("end", () => {
 			uploads.push({ url: request.url, authorization: request.headers.authorization, body: JSON.parse(body) as Upload });
 			onUpload?.(request.url);
-			response.writeHead(responseStatus).end(responseStatus === 204 ? undefined : "nope");
+			response.writeHead(responseStatus).end(responseStatus === 204 ? undefined : responseBody);
 		});
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -114,6 +116,16 @@ describe("collector", () => {
 		expect(uploads[1].body.machineId).toBe(uploads[0].body.machineId);
 		// Absolute total of the hour, read from where the CLI stopped.
 		expect(uploads[1].body.buckets[0].tokens).toEqual({ input: 20, cacheRead: 0, cacheWrite: 0, output: 10 });
+	});
+
+	it("sends the setup of the sessions and returns the proposal, without applying it", async () => {
+		const setup = { guide: "# Rules", claude: { model: null, effort: null }, codex: null, copilot: null, gemini: null };
+		const proposed = { ...setup, guide: "# New rules" };
+		responseStatus = 200;
+		responseBody = JSON.stringify({ proposed });
+
+		expect(await collector().exchangeSetup(setup, setup)).toEqual(proposed);
+		expect(uploads).toMatchObject([{ url: "/api/session-setups", body: { machineName: "workstation", setup, answered: setup } }]);
 	});
 
 	describe("Claude Code sessions", () => {

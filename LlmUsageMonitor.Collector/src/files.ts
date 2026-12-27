@@ -17,10 +17,10 @@ export async function readJson<T>(file: string): Promise<T | undefined> {
  * Writes through a temporary file, so a reader never sees half a file. On Windows the rename fails while another
  * process reads the target: it is tried again a few times.
  */
-export async function writeJsonAtomic(file: string, value: unknown, mode?: number): Promise<void> {
+export async function writeAtomic(file: string, content: string, mode?: number): Promise<void> {
 	await fs.promises.mkdir(path.dirname(file), { recursive: true });
 	const temporary = `${file}.${process.pid}.tmp`;
-	await fs.promises.writeFile(temporary, JSON.stringify(value), { mode });
+	await fs.promises.writeFile(temporary, content, { mode });
 	for (let attempt = 1; ; attempt++) {
 		try {
 			await fs.promises.rename(temporary, file);
@@ -35,6 +35,8 @@ export async function writeJsonAtomic(file: string, value: unknown, mode?: numbe
 		}
 	}
 }
+
+export const writeJsonAtomic = (file: string, value: unknown, mode?: number): Promise<void> => writeAtomic(file, JSON.stringify(value), mode);
 
 /**
  * The workstation id, generated once in the data folder. Kept apart from the state: losing the state re-reads the logs
