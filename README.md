@@ -14,6 +14,8 @@ Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usag
 - Collecteur d'usage en tokens des postes, CLI `llm-usage` : `LlmUsageMonitor.Collector/`.
 - Déploiement : `deploy/`.
 
+Branches : `main` est ce fork, `elyspio` la copie exacte de l'original. La remettre à jour, avec `upstream` pour le dépôt d'Elyspio : `git fetch upstream && git push origin upstream/main:elyspio`.
+
 ## Sessions
 
 L'onglet Sessions liste les sessions Claude Code des postes : au travail, en attente d'une autorisation ou d'une réponse, au repos ou fermées, avec leur ouverture, leur dernière réponse, leurs tokens et l'équivalent en prix d'API. Quand une IA s'arrête après au moins 5 minutes de travail, une notification dit si elle a terminé ou si elle attend (réglage « Session » des notifications).
