@@ -25,13 +25,13 @@ public sealed class AiSessionTests
 	private static CancellationToken Token => TestContext.Current.CancellationToken;
 
 	[Theory]
-	[InlineData(AiSessionStatus.Idle, null, "Claude : l'IA a terminé", "Après 6 min de travail.")]
-	[InlineData(AiSessionStatus.Waiting, "permission prompt", "Claude : l'IA a besoin de toi", "Elle demande une autorisation, après 6 min de travail.")]
-	[InlineData(AiSessionStatus.Waiting, "input needed", "Claude : l'IA a besoin de toi", "Elle attend ta réponse, après 6 min de travail.")]
-	[InlineData(AiSessionStatus.Closed, null, "Claude : l'IA a terminé", "Session fermée après 6 min de travail.")]
+	[InlineData(AiSessionStatus.Idle, null, "Claude : l'IA a terminé", "Après 3 min de travail.")]
+	[InlineData(AiSessionStatus.Waiting, "permission prompt", "Claude : l'IA a besoin de toi", "Elle demande une autorisation, après 3 min de travail.")]
+	[InlineData(AiSessionStatus.Waiting, "input needed", "Claude : l'IA a besoin de toi", "Elle attend ta réponse, après 3 min de travail.")]
+	[InlineData(AiSessionStatus.Closed, null, "Claude : l'IA a terminé", "Session fermée après 3 min de travail.")]
 	public async Task The_end_of_a_long_run_is_notified_once_without_the_title(AiSessionStatus end, string? waitingFor, string title, string body)
 	{
-		await RunFor(6);
+		await RunFor(3);
 
 		await Upload(Session(end) with { WaitingFor = waitingFor });
 		NextMinute();
@@ -46,7 +46,7 @@ public sealed class AiSessionTests
 	[Fact]
 	public async Task A_short_run_is_not_notified()
 	{
-		await RunFor(4);
+		await RunFor(2);
 
 		await Upload(Session(AiSessionStatus.Idle));
 
@@ -67,7 +67,7 @@ public sealed class AiSessionTests
 	[Fact]
 	public async Task A_run_that_goes_on_after_the_sleep_counts_without_it()
 	{
-		await RunFor(4);
+		await RunFor(2);
 		_harness.Time.Advance(TimeSpan.FromHours(8));
 		await RunFor(1);
 

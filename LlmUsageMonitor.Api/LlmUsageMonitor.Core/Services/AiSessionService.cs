@@ -15,7 +15,7 @@ public sealed class AiSessionService(
 	TimeProvider time) : IAiSessionService
 {
 	/// <summary>A shorter run ends in front of the user: no notification.</summary>
-	public static readonly TimeSpan LongRun = TimeSpan.FromMinutes(5);
+	public static readonly TimeSpan LongRun = TimeSpan.FromMinutes(3);
 
 	/// <summary>The workstations upload every minute: beyond, it was asleep or offline.</summary>
 	public static readonly TimeSpan MaxUploadGap = TimeSpan.FromMinutes(3);

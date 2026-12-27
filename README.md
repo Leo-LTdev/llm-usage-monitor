@@ -18,11 +18,11 @@ Branches : `main` est ce fork, `elyspio` la copie exacte de l'original. La remet
 
 ## Sessions
 
-L'onglet Sessions liste les sessions Claude Code des postes : au travail, en attente d'une autorisation ou d'une réponse, au repos ou fermées, avec leur ouverture, leur dernière réponse, leurs tokens et l'équivalent en prix d'API. Quand une IA s'arrête après au moins 5 minutes de travail, une notification dit si elle a terminé ou si elle attend (réglage « Session » des notifications).
+L'onglet Sessions liste les sessions Claude Code des postes : au travail, en attente d'une autorisation ou d'une réponse, au repos ou fermées, avec leur ouverture, leur dernière réponse, leurs tokens et l'équivalent en prix d'API. Quand une IA s'arrête après au moins 3 minutes de travail, une notification dit si elle a terminé ou si elle attend (réglage « Session » des notifications).
 
 - Le poste envoie, le serveur ne va rien y chercher : il faut le collecteur 0.8 ou plus récent sur chaque poste, après la mise à jour du serveur.
 - Rien d'une conversation n'est envoyé ; le titre de la session reste sur le serveur, il n'est pas dans la notification.
-- L'état est relevé chaque minute : les 5 minutes sont comptées à une minute près.
+- Sous Linux avec systemd, l'état est envoyé dès qu'il change ; ailleurs, chaque minute. Un poste installé avant le collecteur 0.9 doit relancer `llm-usage install`.
 - Codex, Copilot et Gemini ne sont pas suivis ici, ni les sessions lancées dans le cloud.
 
 ## Lancer en local
