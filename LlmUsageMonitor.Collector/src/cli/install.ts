@@ -33,7 +33,7 @@ export function defaultInstallPath(): string {
 }
 
 /**
- * Puts the executable in its stable place and schedules `sync` every 5 minutes for the current user: the running
+ * Puts the executable in its stable place and schedules `sync` every minute for the current user: the running
  * executable is copied, or through npm the executable of the same version is downloaded.
  * Installing again replaces the binary and the schedule.
  */
@@ -167,19 +167,19 @@ const localIso = (date: Date) => {
 };
 
 /**
- * A task of the current user, every 5 minutes, on battery too. `conhost --headless` runs the console executable
+ * A task of the current user, every minute, on battery too. `conhost --headless` runs the console executable
  * without flashing a window.
  */
 export function windowsTaskXml(executable: string, start: Date): string {
 	return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Uploads the Claude Code and Codex token usage of this workstation to LLM Usage Monitor every 5 minutes.</Description>
+    <Description>Uploads the Claude Code and Codex token usage of this workstation to LLM Usage Monitor every minute.</Description>
   </RegistrationInfo>
   <Triggers>
     <TimeTrigger>
       <Repetition>
-        <Interval>PT5M</Interval>
+        <Interval>PT1M</Interval>
         <StopAtDurationEnd>false</StopAtDurationEnd>
       </Repetition>
       <StartBoundary>${localIso(start)}</StartBoundary>
@@ -228,10 +228,11 @@ Type=oneshot
 ExecStart="${executable}" sync
 `,
 		timer: `[Unit]
-Description=Run the LLM Usage Collector every 5 minutes
+Description=Run the LLM Usage Collector every minute
 
 [Timer]
-OnCalendar=*:0/5
+OnCalendar=minutely
+AccuracySec=5s
 Persistent=true
 
 [Install]
@@ -241,7 +242,7 @@ WantedBy=timers.target
 }
 
 export function withCronLine(crontab: string, executable: string): string {
-	return `${withoutCronLine(crontab)}*/5 * * * * "${executable}" sync >/dev/null 2>&1 ${CRON_MARKER}\n`;
+	return `${withoutCronLine(crontab)}* * * * * "${executable}" sync >/dev/null 2>&1 ${CRON_MARKER}\n`;
 }
 
 export function withoutCronLine(crontab: string): string {

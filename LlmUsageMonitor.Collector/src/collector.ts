@@ -5,8 +5,11 @@ import { setImmediate } from "node:timers/promises";
 import { readJson, readOrCreateMachineId, writeJsonAtomic } from "./files";
 import { acquireLock } from "./lock";
 import {
+	addCounts,
 	billedCost,
+	type ClaudeFileState,
 	type CodexFileState,
+	emptyClaudeFileState,
 	emptyCodexFileState,
 	emptyState,
 	parseBucketKey,
@@ -19,12 +22,16 @@ import {
 	type UsageState,
 } from "./parser";
 import { defaultDataDir, defaultLogSources } from "./paths";
-import type { CollectorLogger, CollectorSettings, CollectorStatus, LogSource, PersistedStatus, SyncResult } from "./types";
+import { listOpenClaudeSessions, type OpenSession } from "./sessions";
+import type { CollectorLogger, CollectorSettings, CollectorStatus, LlmTokenCounts, LogSource, PersistedStatus, SyncResult } from "./types";
 import { secureFetch } from "./secure-fetch";
 
 const CHUNK_SIZE = 8 * 1024 * 1024;
 /** The monitor accepts at most 2000 buckets per upload. */
 const MAX_BUCKETS = 2000;
+/** The monitor accepts at most 500 sessions per upload, with names of 200 characters. */
+const MAX_SESSIONS = 500;
+const MAX_SESSION_NAME = 200;
 /** Longer than the 30 days Claude Code keeps its sessions, so a copied session is still recognised. */
 const RETENTION_DAYS = 60;
 /** The current hour waits a few minutes, so a workstation clock slightly ahead never sends an hour the monitor sees as future. */
@@ -32,6 +39,8 @@ const CLOCK_MARGIN_MS = 5 * 60_000;
 
 type FileState = {
 	offset: number;
+	/** Absent when a collector before 0.8 read the file: it is read again, the response ids keep the hours right. */
+	claude?: ClaudeFileState;
 	codex?: CodexFileState;
 	/**
 	 * Copilot files: how far their billing was read. A collector before 0.6 sharing this state moves <offset> only, and
@@ -44,11 +53,20 @@ type PersistedState = {
 	version: 1;
 	files: Record<string, FileState>;
 	usage: UsageState;
+	/** Claude Code sessions changed since the last successful upload. */
+	dirtySessions?: Record<string, true>;
 };
 
 const emptyStatus = (): PersistedStatus => ({ lastRunAt: null, lastSuccessAt: null, lastError: null, lastRunBy: null, trackedFiles: 0, pendingHours: 0 });
 
 const silentLogger: CollectorLogger = { debug() {}, info() {}, warn() {}, error() {} };
+
+/** `<root>/<project>/<session>.jsonl`, or `<root>/<project>/<session>/subagents/<agent>.jsonl`. */
+const sessionId = (root: string, file: string) =>
+	path
+		.relative(root, file)
+		.split(path.sep)[1]
+		?.replace(/\.jsonl$/, "") ?? "";
 
 export type LlmUsageCollectorOptions = {
 	/** Who runs this collector (`elytools`, `cli`): written in the lock and the status. */
@@ -58,13 +76,15 @@ export type LlmUsageCollectorOptions = {
 	dataDir?: string;
 	/** @default defaultLogSources() */
 	sources?: LogSource[];
+	/** @default listOpenClaudeSessions */
+	listSessions?: () => Promise<OpenSession[] | undefined>;
 	logger?: CollectorLogger;
 	now?: () => number;
 };
 
 /**
  * Follows the Claude Code, Codex and Copilot session logs of this workstation and uploads their hourly token usage to LLM Usage
- * Monitor. The state lives in the data folder, shared by every collector of the workstation and protected by a lock:
+ * Monitor, with the state of the Claude Code sessions. The state lives in the data folder, shared by every collector of the workstation and protected by a lock:
  * each run reads it again, so Elytools and the CLI can take turns.
  */
 export class LlmUsageCollector {
@@ -134,6 +154,7 @@ export class LlmUsageCollector {
 			prune(state.usage, this.now(), RETENTION_DAYS);
 			await this.saveState(state);
 			await this.upload(state);
+			await this.uploadSessions(state);
 			status.lastSuccessAt = new Date(this.now()).toISOString();
 			status.lastError = null;
 			return { outcome: "uploaded" };
@@ -161,14 +182,20 @@ export class LlmUsageCollector {
 				const fileState = (state.files[file] ??= { offset: 0 });
 				if (source.kind === "codex") fileState.codex ??= emptyCodexFileState();
 				const read = (line: string) => {
-					if (source.kind === "claude") readClaudeLine(state.usage, line);
+					if (source.kind === "claude") readClaudeLine(state.usage, fileState.claude!, line);
 					else if (source.kind === "codex") readCodexLine(state.usage, fileState.codex!, file, line);
 					else readCopilotLine(state.usage, file, line);
 				};
 				try {
+					if (source.kind === "claude" && (!fileState.claude || (await fs.promises.stat(file)).size < fileState.offset)) {
+						fileState.claude = emptyClaudeFileState();
+						fileState.offset = 0;
+					}
+					const start = fileState.offset;
 					const billed = source.kind === "copilot";
 					fileState.offset = await this.readFrom(file, billed ? (fileState.billedOffset ?? 0) : fileState.offset, read);
 					if (billed) fileState.billedOffset = fileState.offset;
+					if (source.kind === "claude" && fileState.offset !== start) (state.dirtySessions ??= {})[sessionId(source.root, file)] = true;
 				} catch (error) {
 					this.logger.warn("Cannot read session log", { file, error: (error as Error).message });
 				}
@@ -216,38 +243,88 @@ export class LlmUsageCollector {
 		}
 	}
 
-	private async upload(state: PersistedState) {
+	/** Sends the body with the identity of the workstation. */
+	private async post(route: string, body: object) {
 		const { apiBaseUrl, machineName } = await this.options.getSettings();
 		const baseUrl = apiBaseUrl.trim().replace(/\/$/, "");
 		if (!baseUrl) throw new Error("LLM Usage Monitor URL is not configured");
 
+		const response = await secureFetch(`${baseUrl}/api/${route}`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ machineId: await this.getMachineId(), machineName: machineName.trim() || os.hostname(), ...body }),
+		});
+		if (response.ok) return;
+
+		const text = await response.text();
+		const hint = response.status === 401 || response.status === 403 ? " (this workstation must be signed in to Tailscale with the account of the monitor, without a tag)" : "";
+		throw new Error(`Upload refused (${response.status})${hint}: ${text.slice(0, 250)}`);
+	}
+
+	/** Sends the open sessions and the closed ones that changed: the monitor closes those it knew and that are missing. */
+	private async uploadSessions(state: PersistedState) {
+		const open = await (this.options.listSessions ?? listOpenClaudeSessions)();
+		if (!open) return;
+
+		const logs = this.readSessions(state);
+		const dirty = Object.keys(state.dirtySessions ?? {});
+		const closed = dirty.filter((id) => logs.has(id) && !open.some((session) => session.id === id)).slice(0, MAX_SESSIONS - open.length);
+		const describe = (id: string, session?: OpenSession) => {
+			const log = logs.get(id);
+			return {
+				provider: "claude",
+				id,
+				name: (session?.name ?? log?.name)?.slice(0, MAX_SESSION_NAME),
+				status: session?.status ?? "closed",
+				waitingFor: session?.waitingFor,
+				openedAt: session?.openedAt,
+				lastActivityAt: log?.lastActivityAt,
+				models: Object.entries(log?.models ?? {}).map(([model, tokens]) => ({ model, tokens })),
+			};
+		};
+		const sent = [...open.map((session) => describe(session.id, session)), ...closed.map((id) => describe(id))];
+		await this.post("sessions", { sessions: sent });
+
+		if (dirty.length === 0) return;
+		const done = new Set(sent.map((session) => session.id));
+		state.dirtySessions = Object.fromEntries(dirty.filter((id) => logs.has(id) && !done.has(id)).map((id) => [id, true as const]));
+		await this.saveState(state);
+	}
+
+	/** What the followed files say of each Claude Code session, its sub-agents included. */
+	private readSessions(state: PersistedState): Map<string, ClaudeFileState> {
+		const sessions = new Map<string, ClaudeFileState>();
+		const roots = (this.options.sources ?? defaultLogSources()).filter((source) => source.kind === "claude").map((source) => source.root + path.sep);
+		for (const [file, { claude }] of Object.entries(state.files)) {
+			const root = roots.find((candidate) => file.startsWith(candidate));
+			const id = root && sessionId(root, file);
+			if (!claude || !id) continue;
+			const known = sessions.get(id) ?? emptyClaudeFileState();
+			const models: Record<string, LlmTokenCounts> = { ...known.models };
+			for (const [model, counts] of Object.entries(claude.models)) models[model] = addCounts(models[model], counts);
+			const lastActivityAt = [known.lastActivityAt, claude.lastActivityAt]
+				.filter((at) => at !== undefined)
+				.sort()
+				.at(-1);
+			sessions.set(id, { name: known.name ?? claude.name, lastActivityAt, models });
+		}
+		return sessions;
+	}
+
+	private async upload(state: PersistedState) {
 		const ready = this.now() - CLOCK_MARGIN_MS;
 		const keys = Object.keys(state.usage.dirty).filter((key) => Date.parse(parseBucketKey(key).hour) <= ready);
-		const machineId = await this.getMachineId();
 
 		// An empty upload still records the workstation and its last contact.
 		for (let index = 0; index === 0 || index < keys.length; index += MAX_BUCKETS) {
 			const batch = keys.slice(index, index + MAX_BUCKETS);
-			const response = await secureFetch(`${baseUrl}/api/token-usage`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					machineId,
-					machineName: machineName.trim() || os.hostname(),
-					buckets: batch.map((key) => ({
-						...parseBucketKey(key),
-						tokens: state.usage.buckets[key] ?? { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
-						cost: billedCost(state.usage, key),
-					})),
-				}),
+			await this.post("token-usage", {
+				buckets: batch.map((key) => ({
+					...parseBucketKey(key),
+					tokens: state.usage.buckets[key] ?? { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
+					cost: billedCost(state.usage, key),
+				})),
 			});
-
-			if (!response.ok) {
-				const body = await response.text();
-				const hint =
-					response.status === 401 || response.status === 403 ? " (this workstation must be signed in to Tailscale with the account of the monitor, without a tag)" : "";
-				throw new Error(`Upload refused (${response.status})${hint}: ${body.slice(0, 250)}`);
-			}
 
 			for (const key of batch) delete state.usage.dirty[key];
 			await this.saveState(state);

@@ -2,6 +2,8 @@
 
 Reads the Claude Code, Codex and Copilot CLI session logs of a workstation (`~/.claude/projects/**/*.jsonl`, `~/.codex/sessions/**/*.jsonl`, `~/.copilot/session-state/*/events.jsonl`) and uploads their hourly token usage to LLM Usage Monitor (`POST /api/token-usage`).
 
+It also uploads the Claude Code sessions (`POST /api/sessions`): their name, whether they work, wait for the user or are closed, when they were opened and their tokens. The state comes from `claude agents --json`; without it (no or old Claude Code), no session is sent. Nothing of a conversation, nor the folder of the project, leaves the workstation.
+
 The Copilot CLI logs what GitHub bills for each call: the collector sends that cost with the tokens, so a new Copilot model needs no update. The monitor prices the Claude Code and Codex tokens itself.
 
 One package, two uses:
@@ -14,7 +16,7 @@ One package, two uses:
 Download `llm-usage-win-x64.exe`, `llm-usage-linux-x64` or `llm-usage-linux-arm64` (Raspberry Pi) from the latest [`collector-v*` release](https://github.com/Leo-LTdev/llm-usage-monitor/releases), then:
 
 ```sh
-./llm-usage-linux-x64 install   # copies itself to ~/.local/bin/llm-usage and schedules `sync` every 5 minutes
+./llm-usage-linux-x64 install   # copies itself to ~/.local/bin/llm-usage and schedules `sync` every minute
 llm-usage config set apiBaseUrl https://<machine>.<tailnet>.ts.net/llm-monitor-usage   # once: the address of the monitor (App:PublicUrl)
 llm-usage status
 ```
@@ -25,13 +27,13 @@ On Windows, `install` copies the executable to `%LOCALAPPDATA%\Programs\llm-usag
 
 The Linux binary needs `libatomic1` (`apt install libatomic1`), like the official Node.js 26 build.
 
-| Command                                                    | Effect                                                                         |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `sync`                                                     | Reads the new log lines and uploads the changed hours (what the schedule runs) |
-| `status`                                                   | Workstation, session, last run and error, pending hours, installation          |
-| `config`, `config set <key> <value>`, `config unset <key>` | `apiBaseUrl`, `machineName` (hostname when empty)                              |
-| `install` / `uninstall [--purge]`                          | Stable copy + schedule / both removed (`--purge`: the data folder too)         |
-| `update [--check]`                                         | Replaces the installed executable with the latest release                      |
+| Command                                                    | Effect                                                                 |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `sync`                                                     | Uploads the changed hours and the sessions (what the schedule runs)    |
+| `status`                                                   | Workstation, session, last run and error, pending hours, installation  |
+| `config`, `config set <key> <value>`, `config unset <key>` | `apiBaseUrl`, `machineName` (hostname when empty)                      |
+| `install` / `uninstall [--purge]`                          | Stable copy + schedule / both removed (`--purge`: the data folder too) |
+| `update [--check]`                                         | Replaces the installed executable with the latest release              |
 
 `update` only accepts an executable signed, through [Sigstore](https://www.sigstore.dev), by the release workflow of this repository for the tag of that version: it needs access to `tuf-repo-cdn.sigstore.dev`. For a manual download: `gh attestation verify <file> --repo Leo-LTdev/llm-usage-monitor`. The versions before 0.5.0 have no attestation and check `SHA256SUMS` only.
 

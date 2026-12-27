@@ -44,7 +44,7 @@ function readStatement(bundle: Bundle): Statement | undefined {
 }
 
 async function verifyWithSigstore(bundle: Bundle, identity: string, issuer: string): Promise<void> {
-	// Loaded here: `sync`, run every 5 minutes, does not need it.
+	// Loaded here: `sync`, run every minute, does not need it.
 	const { verify } = await import("sigstore");
 	await verify(bundle, { certificateIdentityURI: identity, certificateIssuer: issuer });
 }

@@ -25,7 +25,7 @@ Usage: llm-usage <command>
   config                     Show the settings
   config set <key> <value>   Keys: ${CONFIG_KEYS.join(", ")}
   config unset <key>         Back to the default value
-  install                    Put the executable in a stable place (through npm: downloaded) and run \`sync\` every 5 minutes
+  install                    Put the executable in a stable place (through npm: downloaded) and run \`sync\` every minute
   uninstall [--purge]        Remove the schedule and the executable (--purge: the data folder too)
   update [--check]           Install the latest release
   version                    Print the version
@@ -71,7 +71,7 @@ async function main(argv: string[]): Promise<number> {
 			if (!isStandalone()) console.log(`Downloading the executable ${VERSION}…`);
 			const record = await install(dataDir, VERSION);
 			logger.info("Installed", record);
-			const lines = [`Installed in ${record.path}, sync every 5 minutes (${record.scheduler}).`];
+			const lines = [`Installed in ${record.path}, sync every minute (${record.scheduler}).`];
 			if (!config.apiBaseUrl) lines.push(`Set the address of the monitor once: "${record.path}" config set apiBaseUrl <url>`);
 			if (record.scheduler === "systemd") lines.push(`On a server, keep the timer running without a session: loginctl enable-linger ${os.userInfo().username}`);
 			return print(lines.join("\n"));

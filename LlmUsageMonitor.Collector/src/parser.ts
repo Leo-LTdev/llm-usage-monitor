@@ -38,6 +38,17 @@ export type CodexFileState = {
 	lastTotal: number;
 };
 
+/** What a Claude Code file says of its session. The sub-agents have their own file, in the folder of the session. */
+export type ClaudeFileState = {
+	/** The title of the session. */
+	name?: string;
+	/** Time of the last response. */
+	lastActivityAt?: string;
+	models: Record<string, LlmTokenCounts>;
+	/** The last response: its line is repeated for each content block. */
+	last?: { id: string; model: string; counts: LlmTokenCounts };
+};
+
 export type UsageState = {
 	/** Absolute totals by bucket key (see {@link bucketKey}). */
 	buckets: Record<string, LlmTokenCounts>;
@@ -52,6 +63,8 @@ export type UsageState = {
 };
 
 export const emptyState = (): UsageState => ({ buckets: {}, dirty: {}, seen: {}, credits: {} });
+
+export const emptyClaudeFileState = (): ClaudeFileState => ({ models: {} });
 
 export const emptyCodexFileState = (): CodexFileState => ({ model: "unknown", hasRecords: false, lastTotal: -1 });
 
@@ -113,14 +126,19 @@ function forget(state: UsageState, id: string): void {
 	apply(state, bucketKey(provider, model, hour), { input, cacheRead, cacheWrite, output }, credits, -1);
 }
 
-function apply(state: UsageState, key: string, counts: LlmTokenCounts, credits: BilledCredits | undefined, sign: 1 | -1): void {
-	const bucket = state.buckets[key] ?? { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
-	state.buckets[key] = {
-		input: Math.max(0, bucket.input + sign * counts.input),
-		cacheRead: Math.max(0, bucket.cacheRead + sign * counts.cacheRead),
-		cacheWrite: Math.max(0, bucket.cacheWrite + sign * counts.cacheWrite),
-		output: Math.max(0, bucket.output + sign * counts.output),
+/** Adds the counts to a total, or takes them back. */
+export function addCounts(total: LlmTokenCounts | undefined, counts: LlmTokenCounts, sign: 1 | -1 = 1): LlmTokenCounts {
+	const { input, cacheRead, cacheWrite, output } = total ?? { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+	return {
+		input: Math.max(0, input + sign * counts.input),
+		cacheRead: Math.max(0, cacheRead + sign * counts.cacheRead),
+		cacheWrite: Math.max(0, cacheWrite + sign * counts.cacheWrite),
+		output: Math.max(0, output + sign * counts.output),
 	};
+}
+
+function apply(state: UsageState, key: string, counts: LlmTokenCounts, credits: BilledCredits | undefined, sign: 1 | -1): void {
+	state.buckets[key] = addCounts(state.buckets[key], counts, sign);
 	state.dirty[key] = true;
 
 	if (!credits) return;
@@ -166,7 +184,11 @@ function parse(line: string): any {
  * A Claude Code line: an assistant message with its usage. Repeated once per content block, with the same message id
  * and request id.
  */
-export function readClaudeLine(state: UsageState, line: string): void {
+export function readClaudeLine(state: UsageState, file: ClaudeFileState, line: string): void {
+	if (line.includes('"custom-title"')) {
+		const title = parse(line);
+		if (title?.type === "custom-title" && typeof title.customTitle === "string") file.name = title.customTitle;
+	}
 	if (!line.includes('"usage"') || !line.includes('"assistant"')) return;
 	const entry = parse(line);
 	const message = entry?.message;
@@ -174,12 +196,19 @@ export function readClaudeLine(state: UsageState, line: string): void {
 	if (entry?.type !== "assistant" || !usage || typeof message.model !== "string") return;
 
 	const id = `claude:${message.id ?? entry.uuid}:${entry.requestId ?? ""}`;
-	record(state, id, "claude", message.model, entry.timestamp, {
+	const counts = {
 		input: toNumber(usage.input_tokens),
 		cacheRead: toNumber(usage.cache_read_input_tokens),
 		cacheWrite: toNumber(usage.cache_creation_input_tokens),
 		output: toNumber(usage.output_tokens),
-	});
+	};
+	record(state, id, "claude", message.model, entry.timestamp, counts);
+
+	if (totalTokens(counts) === 0) return;
+	if (file.last?.id === id) file.models[file.last.model] = addCounts(file.models[file.last.model], file.last.counts, -1);
+	file.models[message.model] = addCounts(file.models[message.model], counts);
+	file.last = { id, model: message.model, counts };
+	if (Number.isFinite(Date.parse(entry.timestamp))) file.lastActivityAt = entry.timestamp;
 }
 
 type CodexUsage = { input_tokens?: number; cached_input_tokens?: number; cache_write_input_tokens?: number; output_tokens?: number; total_tokens?: number };

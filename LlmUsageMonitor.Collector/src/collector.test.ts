@@ -5,17 +5,20 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { LlmUsageCollector } from "./collector";
+import type { OpenSession } from "./sessions";
 
 type Upload = {
 	machineId: string;
 	machineName: string;
+	sessions: { id: string; name?: string; status: string; lastActivityAt?: string; models: { model: string; tokens: Record<string, number> }[] }[];
 	buckets: { provider: string; model: string; hour: string; tokens: Record<string, number>; cost?: Record<string, number> }[];
 };
 
 let root: string;
 let server: http.Server;
 let baseUrl: string;
-let uploads: { authorization?: string; body: Upload }[];
+let uploads: { url?: string; authorization?: string; body: Upload }[];
+let openSessions: OpenSession[] | undefined;
 let responseStatus: number;
 
 const now = Date.parse("2026-10-01T12:03:00.000Z");
@@ -49,12 +52,13 @@ beforeEach(async () => {
 	root = await fs.promises.mkdtemp(path.join(os.tmpdir(), "llm-usage-collector-"));
 	await fs.promises.mkdir(path.join(root, "claude", "project-a"), { recursive: true });
 	uploads = [];
+	openSessions = undefined;
 	responseStatus = 204;
 	server = http.createServer((request, response) => {
 		let body = "";
 		request.on("data", (chunk: Buffer) => (body += chunk.toString()));
 		request.on("end", () => {
-			uploads.push({ authorization: request.headers.authorization, body: JSON.parse(body) as Upload });
+			uploads.push({ url: request.url, authorization: request.headers.authorization, body: JSON.parse(body) as Upload });
 			response.writeHead(responseStatus).end(responseStatus === 204 ? undefined : "nope");
 		});
 	});
@@ -75,6 +79,7 @@ const collector = (holder = "cli") =>
 			{ kind: "claude", root: path.join(root, "claude") },
 			{ kind: "copilot", root: path.join(root, "copilot") },
 		],
+		listSessions: async () => openSessions,
 		getSettings: () => ({ apiBaseUrl: baseUrl, machineName: "workstation" }),
 		now: () => now,
 	});
@@ -106,6 +111,72 @@ describe("collector", () => {
 		expect(uploads[1].body.machineId).toBe(uploads[0].body.machineId);
 		// Absolute total of the hour, read from where the CLI stopped.
 		expect(uploads[1].body.buckets[0].tokens).toEqual({ input: 20, cacheRead: 0, cacheWrite: 0, output: 10 });
+	});
+
+	describe("Claude Code sessions", () => {
+		const running: OpenSession = { id: "session", status: "busy", openedAt: "2026-10-01T09:00:00.000Z" };
+		const sync = async () => {
+			uploads = [];
+			await collector().sync();
+			return uploads.filter((upload) => upload.url === "/api/sessions").map((upload) => upload.body.sessions);
+		};
+		const tokens = (responses: number) => [{ model: "claude-opus-5", tokens: { input: 10 * responses, cacheRead: 0, cacheWrite: 0, output: 5 * responses } }];
+
+		it("sends the open session at each run with its tokens, sub-agents included", async () => {
+			await writeLog([claudeLine("m1", "2026-10-01T10:10:00.000Z")]);
+			const agents = path.join(root, "claude", "project-a", "session", "subagents");
+			await fs.promises.mkdir(agents, { recursive: true });
+			await fs.promises.writeFile(path.join(agents, "agent-1.jsonl"), `${claudeLine("m2", "2026-10-01T10:20:00.000Z")}\n`);
+			openSessions = [running];
+
+			const expected = { provider: "claude", ...running, lastActivityAt: "2026-10-01T10:20:00.000Z", models: tokens(2) };
+			expect(await sync()).toEqual([[expected]]);
+			expect(await sync()).toEqual([[expected]]);
+		});
+
+		it("sends a closed session once, then an empty list", async () => {
+			await writeLog([JSON.stringify({ type: "custom-title", customTitle: "Home server" }), claudeLine("m1", "2026-10-01T10:10:00.000Z")]);
+			openSessions = [];
+
+			expect(await sync()).toEqual([
+				[{ provider: "claude", id: "session", name: "Home server", status: "closed", lastActivityAt: "2026-10-01T10:10:00.000Z", models: tokens(1) }],
+			]);
+			expect(await sync()).toEqual([[]]);
+		});
+
+		it("says nothing when Claude Code cannot list its sessions, and sends the changes later", async () => {
+			await writeLog([claudeLine("m1", "2026-10-01T10:10:00.000Z")]);
+
+			expect(await sync()).toEqual([]);
+			openSessions = [];
+			expect((await sync())[0]).toHaveLength(1);
+		});
+
+		it("reads again the logs followed by a collector before 0.8, without counting their hours twice", async () => {
+			await writeLog([claudeLine("m1", "2026-10-01T10:10:00.000Z")]);
+			await collector().sync();
+			const stateFile = path.join(root, "data", "state.json");
+			const state = JSON.parse(await fs.promises.readFile(stateFile, "utf-8"));
+			for (const file of Object.values<{ claude?: object }>(state.files)) delete file.claude;
+			delete state.dirtySessions;
+			await fs.promises.writeFile(stateFile, JSON.stringify(state));
+			openSessions = [];
+
+			expect((await sync())[0][0].models).toEqual(tokens(1));
+			expect(uploads[0].body.buckets).toEqual([]);
+		});
+
+		it("keeps a refused session for the next run", async () => {
+			await writeLog([claudeLine("m1", "2026-10-01T10:10:00.000Z")]);
+			openSessions = [];
+			await collector().sync();
+			await writeLog([claudeLine("m2", "2026-10-01T10:20:00.000Z")]);
+			responseStatus = 500;
+			expect((await collector().sync()).outcome).toBe("failed");
+			responseStatus = 204;
+
+			expect((await sync())[0][0].models).toEqual(tokens(2));
+		});
 	});
 
 	describe("Copilot costs", () => {

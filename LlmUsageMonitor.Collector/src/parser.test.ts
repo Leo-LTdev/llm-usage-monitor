@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
-import { billedCost, bucketKey, emptyCodexFileState, emptyState, parseBucketKey, prune, readClaudeLine, readCodexLine, readCopilotLine, splitLines } from "./parser";
+import {
+	billedCost,
+	bucketKey,
+	emptyClaudeFileState,
+	emptyCodexFileState,
+	emptyState,
+	parseBucketKey,
+	prune,
+	readClaudeLine,
+	readCodexLine,
+	readCopilotLine,
+	splitLines,
+} from "./parser";
 
 const hour = Date.parse("2026-09-25T14:00:00.000Z");
 
@@ -31,10 +43,10 @@ describe("Claude Code logs", () => {
 	it("counts a message once per hour and model, whatever the repetitions of its line", () => {
 		const state = emptyState();
 
-		readClaudeLine(state, claudeLine("msg_1", "req_1", "2026-09-25T14:10:00.000Z"));
-		readClaudeLine(state, claudeLine("msg_1", "req_1", "2026-09-25T14:10:00.100Z"));
-		readClaudeLine(state, claudeLine("msg_2", "req_2", "2026-09-25T14:59:59.000Z"));
-		readClaudeLine(state, claudeLine("msg_3", "req_3", "2026-09-25T15:00:00.000Z", 20, "claude-haiku-4-5"));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("msg_1", "req_1", "2026-09-25T14:10:00.000Z"));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("msg_1", "req_1", "2026-09-25T14:10:00.100Z"));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("msg_2", "req_2", "2026-09-25T14:59:59.000Z"));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("msg_3", "req_3", "2026-09-25T15:00:00.000Z", 20, "claude-haiku-4-5"));
 
 		expect(state.buckets[bucketKey("claude", "claude-opus-5", hour)]).toEqual({ input: 4, cacheRead: 8000, cacheWrite: 600, output: 40 });
 		expect(state.buckets[bucketKey("claude", "claude-haiku-4-5", hour + 3_600_000)]).toEqual({ input: 2, cacheRead: 4000, cacheWrite: 300, output: 20 });
@@ -44,19 +56,39 @@ describe("Claude Code logs", () => {
 	it("replaces the counts of a message written again with a larger output", () => {
 		const state = emptyState();
 
-		readClaudeLine(state, claudeLine("msg_1", "req_1", "2026-09-25T14:10:00.000Z", 5));
-		readClaudeLine(state, claudeLine("msg_1", "req_1", "2026-09-25T14:10:01.000Z", 25));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("msg_1", "req_1", "2026-09-25T14:10:00.000Z", 5));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("msg_1", "req_1", "2026-09-25T14:10:01.000Z", 25));
 
 		expect(state.buckets[bucketKey("claude", "claude-opus-5", hour)].output).toBe(25);
+	});
+
+	it("gives the tokens of the session by model, its title and its last response", () => {
+		const file = emptyClaudeFileState();
+		const read = (line: string) => readClaudeLine(emptyState(), file, line);
+
+		read(claudeLine("msg_1", "req_1", "2026-09-25T14:10:00.000Z", 5));
+		read(JSON.stringify({ type: "custom-title", customTitle: "Home server" }));
+		read(claudeLine("msg_1", "req_1", "2026-09-25T14:10:01.000Z", 25));
+		read(claudeLine("msg_2", "req_2", "2026-09-25T14:20:00.000Z", 1, "claude-haiku-4-5"));
+		read(claudeLine("msg_3", "req_3", "2026-09-25T14:30:00.000Z", 10));
+		read(JSON.stringify({ type: "user", message: { content: '{"type":"custom-title","customTitle":"quoted in a message"}' } }));
+
+		expect(file.name).toBe("Home server");
+		expect(file.lastActivityAt).toBe("2026-09-25T14:30:00.000Z");
+		expect(file.models).toEqual({
+			"claude-opus-5": { input: 4, cacheRead: 8000, cacheWrite: 600, output: 35 },
+			"claude-haiku-4-5": { input: 2, cacheRead: 4000, cacheWrite: 300, output: 1 },
+		});
 	});
 
 	it("ignores the other lines and the messages without tokens", () => {
 		const state = emptyState();
 
-		readClaudeLine(state, JSON.stringify({ type: "user", message: { content: "usage assistant" } }));
-		readClaudeLine(state, '{"type":"assistant","usage": broken');
+		readClaudeLine(state, emptyClaudeFileState(), JSON.stringify({ type: "user", message: { content: "usage assistant" } }));
+		readClaudeLine(state, emptyClaudeFileState(), '{"type":"assistant","usage": broken');
 		readClaudeLine(
 			state,
+			emptyClaudeFileState(),
 			JSON.stringify({
 				type: "assistant",
 				timestamp: "2026-09-25T14:00:00Z",
@@ -102,8 +134,8 @@ describe("state", () => {
 
 	it("prunes the old responses and uploaded buckets, never the pending ones", () => {
 		const state = emptyState();
-		readClaudeLine(state, claudeLine("old", "r", "2026-06-01T10:00:00Z"));
-		readClaudeLine(state, claudeLine("older", "r", "2026-06-01T11:00:00Z"));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("old", "r", "2026-06-01T10:00:00Z"));
+		readClaudeLine(state, emptyClaudeFileState(), claudeLine("older", "r", "2026-06-01T11:00:00Z"));
 		delete state.dirty[bucketKey("claude", "claude-opus-5", Date.parse("2026-06-01T10:00:00Z"))];
 
 		prune(state, hour, 60);
