@@ -1,6 +1,6 @@
 # Déploiement
 
-Cible : un Debian 13. L'exécutable est unique : il tourne directement sous systemd, comme décrit ici, ou dans un conteneur sans droits. Il qui n'écoute que sur `127.0.0.1:5000` ; `tailscale serve` le publie en HTTPS dans le réseau Tailscale. Aucun port ouvert.
+Cible : un Debian 13. L'exécutable est unique : il tourne directement sous systemd, comme décrit ici, ou dans un conteneur sans droits. Il n'écoute que sur `127.0.0.1:5000` ; `tailscale serve` le publie en HTTPS dans le réseau Tailscale. Aucun port ouvert.
 
 **Le dépôt est public** : ni adresse, ni compte, ni secret. Ils vont dans `/etc/llm-usage-monitor/appsettings.Production.json`, sur le serveur.
 
