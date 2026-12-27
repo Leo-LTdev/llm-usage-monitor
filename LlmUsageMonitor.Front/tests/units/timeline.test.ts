@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { toTimeline } from "@/core/timeline";
+import { sessionPosition, toTimeline } from "@/core/timeline";
 import { claude, fixtureNow } from "./fixtures";
 
 describe("shared timeline", () => {
@@ -14,6 +14,16 @@ describe("shared timeline", () => {
 		expect(chart.end).toBeGreaterThan(week.end);
 		expect(chart.position(now)).toBeGreaterThan(0);
 		expect(chart.position(now)).toBeLessThan(100);
+	});
+	it("gives a session of a few hours the whole width, and leaves the longer windows on the shared axis", () => {
+		const chart = toTimeline([claude], fixtureNow);
+		const timing = (id: string) => chart.rows.find((row) => row.window.id === id)!.timing!;
+		const { start, end } = timing("five_hour");
+		const position = sessionPosition({ start, end })!;
+		expect([start - 1, start, (start + end) / 2, end, end + 1].map(position)).toEqual([0, 0, 50, 100, 100]);
+		expect(sessionPosition(timing("seven_day"))).toBeNull();
+		expect(sessionPosition(null)).toBeNull();
+		expect(sessionPosition({ start: Number.NaN, end })).toBeNull();
 	});
 	it("keeps an empty or undated timeline finite without inventing a window", () => {
 		const now = fixtureNow;

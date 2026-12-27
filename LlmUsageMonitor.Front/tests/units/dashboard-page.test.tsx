@@ -23,6 +23,8 @@ describe("DashboardPage", () => {
 		expect(cards.map((card) => card.textContent)).toEqual(["5 h session", "Weekly · all models"]);
 		expect(within(timeline).getByText("60%")).toBeTruthy();
 		expect(within(timeline).getByRole("progressbar", { name: "Claude 5 h session used" }).getAttribute("value")).toBe("40");
+		// The session says its own hours: it does not follow the days of the axis.
+		expect(within(group).getAllByText(/^reset in .+ · \d\d:\d\d/)).toHaveLength(1);
 		expect(await screen.findByRole("region", { name: "Codex" })).toBeTruthy();
 		expect(screen.getByText("Automatic trigger disabled in the settings.")).toBeTruthy();
 		expect(screen.queryByRole("region", { name: "History" })).toBeNull();

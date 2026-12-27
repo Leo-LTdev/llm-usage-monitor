@@ -1,5 +1,11 @@
 import type { ProviderDashboard } from "./apis/generated/types.gen";
-import { hasTimelineWindows, parentWindowId, sortWindows, windowTiming } from "./dashboard";
+import { hasTimelineWindows, parentWindowId, sortWindows, windowTiming, type WindowTiming } from "./dashboard";
+
+const dayMs = 86_400_000;
+const share = (time: number, start: number, end: number) => Math.max(0, Math.min(100, ((time - start) / (end - start)) * 100));
+
+/** A session of a few hours would be a dot on an axis of several days: its bar takes the whole width, from its start to its end. Null for the longer windows. */
+export const sessionPosition = (timing: WindowTiming | null) => (timing && timing.end - timing.start < dayMs ? (time: number) => share(time, timing.start, timing.end) : null);
 
 /** One group per provider with a reading; `nested` marks a window drawn under its parent. */
 export function toTimeline(providers: ProviderDashboard[], now: number) {
@@ -26,9 +32,9 @@ export function toTimeline(providers: ProviderDashboard[], now: number) {
 	end.setHours(0, 0, 0, 0);
 	end.setDate(end.getDate() + 1);
 	const span = end.getTime() - start.getTime();
-	const position = (time: number) => Math.max(0, Math.min(100, ((time - start.getTime()) / span) * 100));
+	const position = (time: number) => share(time, start.getTime(), end.getTime());
 	const ticks: number[] = [];
-	const step = Math.max(1, Math.ceil(span / 86400000 / 9));
+	const step = Math.max(1, Math.ceil(span / dayMs / 9));
 	const cursor = new Date(start);
 	while (cursor < end) {
 		ticks.push(cursor.getTime());

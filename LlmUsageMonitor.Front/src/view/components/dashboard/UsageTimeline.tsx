@@ -1,8 +1,8 @@
 import { Box, Paper, Stack, Typography } from "@mui/material";
 import type { ProviderDashboard } from "@/core/apis/generated/types.gen";
 import { fableWindowId, isDegraded, nestedWindowLabel, providerColor, providerLabel, windowColor, windowLabel } from "@/core/dashboard";
-import { fmtAgo, fmtIn, fmtPercent, fmtWhen, locale } from "@/core/format";
-import { toTimeline } from "@/core/timeline";
+import { fmtAgo, fmtHour, fmtIn, fmtPercent, fmtWhen, locale } from "@/core/format";
+import { sessionPosition, toTimeline } from "@/core/timeline";
 import { ProviderLogo } from "./ProviderLogo";
 
 const columns = "minmax(210px, 28%) minmax(0, 1fr) 100px";
@@ -81,8 +81,10 @@ export const UsageTimeline = ({ providers, now }: { providers: ProviderDashboard
 							const status = stale || expired ? "surface.muted" : remaining >= 50 ? "success.main" : remaining >= 20 ? "warning.main" : "error.main";
 							const color = stale || expired ? "surface.muted" : windowColor(provider.provider, window.id);
 							const validTiming = timing && Number.isFinite(timing.start) && Number.isFinite(timing.end) ? timing : null;
-							const left = validTiming ? position(validTiming.start) : 0;
-							const width = validTiming ? position(validTiming.end) - left : 0;
+							const session = sessionPosition(validTiming);
+							const at = session ?? position;
+							const left = validTiming ? at(validTiming.start) : 0;
+							const width = validTiming ? at(validTiming.end) - left : 0;
 							// A nested window is thinner and stays attached to its parent: no rule between them.
 							const bar = nested ? 8 : 14;
 							const hasChild = windows[index + 1]?.nested === true;
@@ -93,7 +95,7 @@ export const UsageTimeline = ({ providers, now }: { providers: ProviderDashboard
 										display: "grid",
 										gridTemplateColumns: { xs: "minmax(0, 1fr) auto", md: columns },
 										columnGap: 2,
-										rowGap: 1,
+										rowGap: session ? 2 : 1,
 										alignItems: "center",
 										pt: nested ? 0 : index === 0 ? 1 : 1.5,
 										pb: hasChild ? 1 : 1.5,
@@ -167,9 +169,6 @@ export const UsageTimeline = ({ providers, now }: { providers: ProviderDashboard
 													"&::-moz-progress-bar": { backgroundColor: color },
 													borderRadius: "4px",
 													overflow: "hidden",
-													outlineWidth: 1,
-													outlineStyle: width < 4 ? "solid" : "none",
-													outlineColor: color,
 												}}
 											>
 												{fmtPercent(window.usedPercent)}
@@ -179,18 +178,25 @@ export const UsageTimeline = ({ providers, now }: { providers: ProviderDashboard
 												Duration unavailable
 											</Typography>
 										)}
-										{mondays.map((monday) => (
+										{(session ? [] : mondays).map((monday) => (
 											<Box
 												key={monday}
 												aria-hidden="true"
 												sx={{ position: "absolute", top: 2, height: 24, width: 2, bgcolor: "surface.monday", left: `${position(monday)}%` }}
 											/>
 										))}
-										<Box aria-hidden="true" sx={{ position: "absolute", top: 2, height: 24, width: 2, bgcolor: "surface.now", left: `${position(now)}%` }} />
-										{validTiming && width < 5 && !expired && (
-											<Typography variant="caption" sx={{ ...mono, position: "absolute", top: -13, right: 0, color: "text.secondary" }}>
-												reset {fmtIn(window.resetsAt!, now)}
-											</Typography>
+										<Box aria-hidden="true" sx={{ position: "absolute", top: 2, height: 24, width: 2, bgcolor: "surface.now", left: `${at(now)}%` }} />
+										{/* Its own hours, not the days of the axis. */}
+										{validTiming && session && (
+											<Stack direction="row" sx={{ position: "absolute", top: -13, width: "100%", justifyContent: "space-between", color: "text.secondary" }}>
+												<Typography variant="caption" sx={mono}>
+													{fmtHour(validTiming.start)}
+												</Typography>
+												<Typography variant="caption" sx={mono}>
+													{!expired && `reset ${fmtIn(validTiming.end, now)} · `}
+													{fmtHour(validTiming.end)}
+												</Typography>
+											</Stack>
 										)}
 									</Box>
 									<Typography
