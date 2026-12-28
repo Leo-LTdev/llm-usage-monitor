@@ -36,6 +36,10 @@ Un changement fait dans la page n'est qu'une proposition : le poste prévient, e
 - L'application Claude garde le modèle et le niveau choisis dans sa fenêtre : ces deux réglages valent pour Claude Code dans un terminal. Le prompt vaut pour les deux.
 - Les sessions lancées dans le cloud ne lisent rien de tout cela.
 
+## Menu des sites
+
+Si l'origine du moniteur publie `/sites.json` (`[{"name": "Photos", "url": "https://…"}]`), une flèche à côté du titre ouvre la liste de ces sites. Sans ce fichier, pas de flèche.
+
 ## Lancer en local
 
 ```sh

@@ -8,6 +8,7 @@ import { NavLink, Outlet } from "react-router";
 import { routes } from "@/config/routes";
 import { runtimeConfig } from "@/config/runtime.config";
 import { AppLogo } from "@components/AppLogo";
+import { SiteMenu } from "@components/SiteMenu";
 
 export const AppLayout = () => {
 	return (
@@ -44,6 +45,7 @@ export const AppLayout = () => {
 							Usage & automation
 						</Typography>
 					</Box>
+					<SiteMenu />
 				</Stack>
 				<Typography variant="overline" sx={{ color: "text.secondary", mb: 1, display: { xs: "none", md: "block" } }}>
 					Control space

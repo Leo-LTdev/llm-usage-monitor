@@ -12,6 +12,7 @@ import { apiUrl, dashboard, emptyHistory, hour, iso, notificationSettings } from
 
 /** Answers of a healthy API; a test overrides one with `server.use(...)`, reset after each test. */
 const defaultHandlers: RequestHandler[] = [
+	http.get("*/sites.json", () => new HttpResponse(null, { status: 404 })),
 	http.get(`${apiUrl}/api/dashboard`, () => HttpResponse.json(dashboard)),
 	http.get(`${apiUrl}/api/history`, () => HttpResponse.json(emptyHistory)),
 	http.get(`${apiUrl}/api/session-setups`, () => HttpResponse.json([])),
