@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Elyspio.Utils.Results;
 using LlmUsageMonitor.Abstractions.Data;
@@ -7,7 +8,7 @@ using LlmUsageMonitor.Abstractions.Interfaces.Services;
 
 namespace LlmUsageMonitor.Core.Services;
 
-public sealed partial class SessionSetupService(ISessionSetupRepository setups, TimeProvider time) : ISessionSetupService
+public sealed partial class SessionSetupService(ISessionSetupRepository setups, INotificationService notifications, TimeProvider time) : ISessionSetupService
 {
 	/// <summary>The levels each assistant accepts as a default in its settings file; Gemini has none.</summary>
 	private static readonly Dictionary<Provider, ReasoningEffort[]> Efforts = new()
@@ -17,6 +18,12 @@ public sealed partial class SessionSetupService(ISessionSetupRepository setups, 
 		[Provider.Copilot] = [ReasoningEffort.None, ReasoningEffort.Low, ReasoningEffort.Medium, ReasoningEffort.High, ReasoningEffort.Xhigh, ReasoningEffort.Max],
 		[Provider.Gemini] = []
 	};
+
+	/// <summary>
+	///     The last report of each workstation.
+	///     shortcut: in memory, a restart of the monitor repeats the notification of a change still waiting; store it if that becomes a nuisance.
+	/// </summary>
+	private readonly ConcurrentDictionary<string, DateTimeOffset> _seen = new();
 
 	public async Task<Result<WorkstationSetup>> Upload(SessionSetupUpload upload, CancellationToken cancellationToken)
 	{
@@ -34,8 +41,22 @@ public sealed partial class SessionSetupService(ISessionSetupRepository setups, 
 		ValidateGuideLength(errors, upload.Setup);
 		if (errors.Count > 0) return new RequestInvalid(errors);
 
-		await setups.Report(upload.MachineId, upload.MachineName.Trim(), Normalize(upload.Setup), upload.Answered is null ? null : Normalize(upload.Answered), time.GetUtcNow(), cancellationToken);
-		return await Find(upload.MachineId, cancellationToken);
+		var now = time.GetUtcNow();
+		await setups.Report(upload.MachineId, upload.MachineName.Trim(), Normalize(upload.Setup), upload.Answered is null ? null : Normalize(upload.Answered), now, cancellationToken);
+		var found = await Find(upload.MachineId, cancellationToken);
+
+		// The workstations report every minute: after a longer silence, it has just connected again.
+		var isBack = !_seen.TryGetValue(upload.MachineId, out var seen) || now - seen > AiSessionService.MaxUploadGap;
+		_seen[upload.MachineId] = now;
+		if (isBack && found.TryGet(out var setup, out _) && setup.Proposed is { }
+		    // The name of the workstation stays out: the notification goes through a third-party server.
+		    && await notifications.Notify(NotificationKind.SetupProposed, Provider.Claude, "Sur le PC qui vient de se connecter : llm-usage review", cancellationToken) == NotificationOutcome.Failed)
+		{
+			// Sent again by the next report.
+			_seen.TryRemove(upload.MachineId, out _);
+		}
+
+		return found;
 	}
 
 	public async Task<Result<WorkstationSetup>> Propose(string machineId, SessionSetup setup, CancellationToken cancellationToken)

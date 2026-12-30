@@ -1314,7 +1314,8 @@
           "resetCreditFailed",
           "longReset",
           "sessionFinished",
-          "sessionWaiting"
+          "sessionWaiting",
+          "setupProposed"
         ]
       },
       "NotificationSendFailure": {

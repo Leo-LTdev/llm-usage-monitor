@@ -102,7 +102,7 @@ export type NotificationEventsByProvider = {
     gemini?: null | NotificationEvents;
 };
 
-export type NotificationKind = 'triggerFailed' | 'authExpired' | 'readFailed' | 'reset' | 'triggerSucceeded' | 'recovered' | 'authExpiring' | 'resetCreditSucceeded' | 'resetCreditFailed' | 'longReset' | 'sessionFinished' | 'sessionWaiting';
+export type NotificationKind = 'triggerFailed' | 'authExpired' | 'readFailed' | 'reset' | 'triggerSucceeded' | 'recovered' | 'authExpiring' | 'resetCreditSucceeded' | 'resetCreditFailed' | 'longReset' | 'sessionFinished' | 'sessionWaiting' | 'setupProposed';
 
 export type NotificationSendFailure = {
     at: string;

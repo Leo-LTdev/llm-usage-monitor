@@ -156,6 +156,8 @@ public sealed record NotificationEvents(bool TriggerFailed, bool AuthExpired, bo
 			NotificationKind.ResetCreditSucceeded => ResetCreditSucceeded,
 			NotificationKind.ResetCreditFailed => ResetCreditFailed,
 			NotificationKind.SessionFinished or NotificationKind.SessionWaiting => SessionFinished,
+			// Nothing is applied until the user answers: always sent.
+			NotificationKind.SetupProposed => true,
 			_ => false
 		};
 	}
@@ -211,7 +213,10 @@ public enum NotificationKind
 	SessionFinished,
 
 	/// <summary>The AI of a session worked for a while and now needs the user.</summary>
-	SessionWaiting
+	SessionWaiting,
+
+	/// <summary>A workstation has connected while a change of prompt, model or effort still waits for its user.</summary>
+	SetupProposed
 }
 
 /// <summary>

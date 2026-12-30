@@ -32,6 +32,7 @@ Les Réglages ont une case par poste : le prompt que chaque nouvelle session d'I
 Un changement fait dans la page n'est qu'une proposition : le poste prévient, et rien n'est appliqué avant d'être relu et accepté sur ce poste, avec `llm-usage review`. Quelqu'un qui prendrait le contrôle du serveur ne peut donc pas donner d'ordres aux IA des postes.
 
 - Il faut le collecteur 0.10 ou plus récent sur le poste, après la mise à jour du serveur.
+- Quand un poste se connecte (Tailscale, session ouverte) alors qu'un changement l'attend, une notification ntfy le dit dans la minute. Elle revient à chaque connexion, jusqu'à la réponse, et ne nomme pas le poste.
 - Le prompt est écrit dans `~/.claude/guide.md`, importé par `CLAUDE.md` ; Codex, Copilot et Gemini le lisent par un lien. Des consignes déjà présentes dans leur fichier ne sont jamais remplacées.
 - L'application Claude garde le modèle et le niveau choisis dans sa fenêtre : ces deux réglages valent pour Claude Code dans un terminal. Le prompt vaut pour les deux.
 - Les sessions lancées dans le cloud ne lisent rien de tout cela.
