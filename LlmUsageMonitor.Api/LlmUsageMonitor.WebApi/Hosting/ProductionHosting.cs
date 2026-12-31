@@ -37,6 +37,8 @@ public static class ProductionHosting
 		// Tailscale Serve terminates TLS on this machine: the loopback addresses are the proxies known by default.
 		builder.Services.Configure<ForwardedHeadersOptions>(options =>
 			options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost);
+		// Over HTTPS too: UseLightResponses only compresses answers holding no secret, whose size gives nothing away.
+		builder.Services.AddResponseCompression(options => options.EnableForHttps = true);
 
 		return builder;
 	}
@@ -154,6 +156,27 @@ public static class ProductionHosting
 		"base-uri 'self'",
 		"form-action 'self'",
 		"frame-ancestors 'none'");
+
+	/// <summary>
+	///     The code of the page and the readings it asks for again and again. Nothing else: the settings hold the ntfy topic, the
+	///     Hangfire dashboard its request tokens.
+	/// </summary>
+	private static readonly PathString[] Compressed = ["/assets", "/api/dashboard", "/api/sessions", "/api/token-usage", "/api/history"];
+
+	/// <summary>Compresses the <see cref="Compressed" /> answers; any other is sent as is.</summary>
+	public static void UseLightResponses(this WebApplication app)
+	{
+		app.UseWhen(context => Compressed.Any(path => context.Request.Path.StartsWithSegments(path)), branch => branch.UseResponseCompression());
+	}
+
+	/// <summary>The build names each asset after its content: a browser that has it never asks for it again.</summary>
+	public static StaticFileOptions StaticFiles { get; } = new()
+	{
+		OnPrepareResponse = file =>
+		{
+			if (file.Context.Request.Path.StartsWithSegments("/assets")) file.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+		},
+	};
 
 	/// <summary>
 	///     The SPA embedded in <paramref name="assembly" /> by a release build, or <c>null</c> when it has none.

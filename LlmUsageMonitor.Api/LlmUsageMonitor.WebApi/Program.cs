@@ -75,11 +75,12 @@ app.UseSecurityHeaders();
 app.UseSameSiteWrites();
 // Unhandled errors become a 500 ProblemDetails; the business errors are Result values mapped by the controllers (ToActionResult).
 app.UseExceptionHandler();
+app.UseLightResponses();
 
 // index.html is served by ProductionHosting.MapSpa, for "/" and the client routes.
 // Static files are served before the authorization: the published SPA and its assets are public.
 app.UseEmbeddedSpa();
-app.UseStaticFiles();
+app.UseStaticFiles(ProductionHosting.StaticFiles);
 
 // Swagger UI and the OpenAPI document outside production only: the document is committed with the front, and every call
 // made from Swagger UI still requires the admin account. Before the routing, so the fallback policy never applies to the UI.

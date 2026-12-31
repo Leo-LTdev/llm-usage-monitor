@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using Hangfire;
 using Hangfire.InMemory;
@@ -46,6 +47,40 @@ public sealed class HostingTests(ApiFactory factory) : IClassFixture<ApiFactory>
 		response.StatusCode.ShouldBe(HttpStatusCode.OK);
 		response.Content.Headers.ContentType!.MediaType.ShouldBe("text/javascript");
 		(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("marker");
+	}
+
+	[Fact]
+	public async Task An_asset_is_kept_by_the_browser_and_the_shell_naming_it_is_not()
+	{
+		using var client = factory.CreateClient();
+
+		(await client.GetAsync(ApiFactory.AssetPath, TestContext.Current.CancellationToken)).Headers.CacheControl!.ToString()
+			.ShouldBe("public, max-age=31536000, immutable");
+		(await client.GetAsync("/", TestContext.Current.CancellationToken)).Headers.CacheControl.ShouldBeNull();
+	}
+
+	[Theory]
+	[InlineData(ApiFactory.AssetPath, true)]
+	[InlineData("/api/dashboard", true)]
+	[InlineData("/api/sessions", true)]
+	[InlineData("/", false)]
+	[InlineData("/api/settings/notifications", false)]
+	[InlineData("/api/session-setups", false)]
+	public async Task The_page_and_its_readings_are_compressed_but_never_the_settings(string path, bool compressed)
+	{
+		var token = TestContext.Current.CancellationToken;
+		using var client = factory.CreateAdminClient();
+		var plain = await client.GetAsync(path, token);
+		using var request = new HttpRequestMessage(HttpMethod.Get, path) { Headers = { { "Accept-Encoding", "gzip" }, { "X-Forwarded-Proto", "https" } } };
+
+		var response = await client.SendAsync(request, token);
+
+		plain.StatusCode.ShouldBe(HttpStatusCode.OK);
+		plain.Content.Headers.ContentEncoding.ShouldBeEmpty();
+		response.Content.Headers.ContentEncoding.ShouldBe(compressed ? ["gzip"] : []);
+		await using var body = await response.Content.ReadAsStreamAsync(token);
+		using var reader = new StreamReader(compressed ? new GZipStream(body, CompressionMode.Decompress) : body);
+		(await reader.ReadToEndAsync(token)).ShouldBe(await plain.Content.ReadAsStringAsync(token));
 	}
 
 	[Theory]
