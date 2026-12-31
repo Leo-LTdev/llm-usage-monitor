@@ -10,15 +10,15 @@ public static partial class TokenPricing
 {
 	/// <summary>
 	///     What a host charges for each local model, by its exact name in Ollama: running it is free, this price is fictional.
-	///     The median of the hosts that sell the same model, in the LiteLLM table and on OpenRouter on 2026-12-31. A single
-	///     host sells Gemma 4 12B, above the price of the larger ones: it takes the price of Gemma 3 12B, half of it for the
-	///     cache, as the other Gemma 4.
+	///     The median of the hosts that sell the same model, one price per host, in the LiteLLM table and on OpenRouter (a
+	///     reseller, not a host) on 2026-12-31. A single host sells Gemma 4 12B, above the price of the larger ones: it takes
+	///     the price of Gemma 3 12B, half of it for the cache, as that host does.
 	/// </summary>
 	private static readonly Dictionary<string, ModelPrice> LocalPrices = new ModelPrice[]
 	{
 		new("gpt-oss:20b", 0.05e-6, 0.2e-6, 0.03e-6, null),
-		new("gemma4:12b", 0.07e-6, 0.15e-6, 0.035e-6, null),
-		new("qwen4:35b-a3b", 0.06e-6, 0.36e-6, 0.003e-6, null)
+		new("gemma4:12b", 0.1e-6, 0.25e-6, 0.05e-6, null),
+		new("qwen4:35b-a3b", 0.06e-6, 0.35e-6, 0.003e-6, null)
 	}.ToDictionary(price => price.Model, StringComparer.Ordinal);
 
 	/// <summary>

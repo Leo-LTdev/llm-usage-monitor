@@ -68,8 +68,8 @@ public sealed class TokenUsageTests
 
 	[Theory]
 	[InlineData("gpt-oss:20b", 0.05, 0.03, 0.2)]
-	[InlineData("gemma4:12b", 0.07, 0.035, 0.15)]
-	[InlineData("qwen4:35b-a3b", 0.06, 0.003, 0.36)]
+	[InlineData("gemma4:12b", 0.1, 0.05, 0.25)]
+	[InlineData("qwen4:35b-a3b", 0.06, 0.003, 0.35)]
 	public async Task A_local_model_costs_what_a_host_charges_for_it(string model, double input, double cacheRead, double output)
 	{
 		var result = (await _service.Upload(Upload(new TokenUsageBucketUpload(Provider.Local, model, CurrentHour, new(1_000_000, 1_000_000, 0, 1_000_000))), Token)).ShouldSucceed();

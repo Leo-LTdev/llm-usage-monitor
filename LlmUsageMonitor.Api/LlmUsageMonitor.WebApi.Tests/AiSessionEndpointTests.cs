@@ -67,7 +67,7 @@ public sealed class AiSessionEndpointTests(ApiFactory factory) : IClassFixture<A
 		uploaded.IsSuccessStatusCode.ShouldBeTrue(await uploaded.Content.ReadAsStringAsync(Token));
 		var session = report.GetProperty("sessions").EnumerateArray().Single(found => found.GetProperty("machineId").GetString() == "pc-local");
 		session.GetProperty("provider").GetString().ShouldBe("local");
-		session.GetProperty("costUsd").GetDouble().ShouldBe(0.00000145, 1e-12);
+		session.GetProperty("costUsd").GetDouble().ShouldBe(0.00000225, 1e-12);
 	}
 
 	[Fact]

@@ -142,7 +142,7 @@ public sealed class AiSessionTests
 
 		await Upload(Local(AiSessionStatus.Idle));
 
-		_sessions.Stored.Values.ShouldHaveSingleItem().CostUsd!.Value.ShouldBe(0.000122, 1e-12);
+		_sessions.Stored.Values.ShouldHaveSingleItem().CostUsd!.Value.ShouldBe(0.000185, 1e-12);
 		_harness.Sender.Sent.ShouldHaveSingleItem().Title.ShouldBe("Modèle local : l'IA a terminé");
 
 		var stored = _harness.SettingsRepository.Stored!;
