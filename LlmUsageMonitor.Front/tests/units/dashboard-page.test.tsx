@@ -56,7 +56,10 @@ describe("DashboardPage", () => {
 		expect(within(windows).getByText("100%")).toBeTruthy();
 	});
 
-	it("shows the last local model of each workstation once one has run", async () => {
+	it.each([
+		["the API equivalent of their tokens", [0.004, 0.002], "2k tokens over the last 24 h, an API equivalent of $0.006."],
+		["their tokens alone without a price", [null, null], "2k tokens over the last 24 h."],
+	])("shows the last local model of each workstation once one has run, and %s", async (_, costs, used) => {
 		const local = (fields: Partial<AiSession>): AiSession => ({
 			machineId: "pc-1",
 			provider: "local",
@@ -72,12 +75,12 @@ describe("DashboardPage", () => {
 			costUsd: 0,
 			...fields,
 		});
-		const row = (provider: "claude" | "local", input: number) => ({
+		const row = (provider: "claude" | "local", input: number, costUsd: number | null) => ({
 			start: iso(-hour),
 			provider,
 			model: provider,
 			tokens: { input, cacheRead: 0, cacheWrite: 0, output: 0 },
-			costUsd: 0,
+			costUsd,
 			cacheSavingsUsd: 0,
 			costByType: null,
 			unpricedTokens: 0,
@@ -92,7 +95,7 @@ describe("DashboardPage", () => {
 					step: "hour",
 					timeZone: "UTC",
 					machines: [],
-					rows: [row("local", 1_500), row("local", 500), row("claude", 9_000)],
+					rows: [row("local", 1_500, costs[0]), row("local", 500, costs[1]), row("claude", 9_000, 5)],
 				})
 			)
 		);
@@ -102,7 +105,7 @@ describe("DashboardPage", () => {
 		expect(within(card).getByText("gemma4:12b")).toBeTruthy();
 		expect(within(card).getByText("Working")).toBeTruthy();
 		expect(within(card).getByText("Tower · for 2 min")).toBeTruthy();
-		expect(await within(card).findByText("2k tokens over the last 24 h, free.")).toBeTruthy();
+		expect(await within(card).findByText(used)).toBeTruthy();
 		expect(within(card).queryByText(/gpt-oss:20b|Home server/)).toBeNull();
 	});
 

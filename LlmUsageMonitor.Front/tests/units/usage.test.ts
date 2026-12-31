@@ -51,12 +51,12 @@ describe("usage report", () => {
 		]);
 	});
 
-	it("counts the tokens of a local model, free rather than unpriced", () => {
-		const summary = summarize({ ...report, rows: [row(day(19), "claude", "claude-opus-5", 100, 30), row(day(22), "local", "gemma4:12b", 100, 0)] }, "cost");
+	it("adds the price of a local model to the total, as for a paid one", () => {
+		const summary = summarize({ ...report, rows: [row(day(19), "claude", "claude-opus-5", 100, 30), row(day(22), "local", "gemma4:12b", 100, 10)] }, "cost");
 
-		expect(summary.total).toMatchObject({ cost: 30, tokens: 2200, unpricedTokens: 0 });
-		expect(summary.providers.at(-1)).toMatchObject({ provider: "local", cost: 0, tokens: 1100, priced: true });
-		expect(summary.chart.map((point) => point.local)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+		expect(summary.total).toMatchObject({ cost: 40, tokens: 2200, unpricedTokens: 0 });
+		expect(summary.providers.at(-1)).toMatchObject({ provider: "local", cost: 10, share: 0.25, tokens: 1100, priced: true });
+		expect(summary.chart.map((point) => point.local)).toEqual([0, 0, 0, 10, 0, 0, 0]);
 	});
 
 	it("keeps an amount under a cent readable", () => {

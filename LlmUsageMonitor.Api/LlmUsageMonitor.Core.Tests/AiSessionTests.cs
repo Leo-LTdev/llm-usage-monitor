@@ -132,7 +132,7 @@ public sealed class AiSessionTests
 	}
 
 	[Fact]
-	public async Task A_local_model_is_free_and_has_its_own_notification()
+	public async Task A_local_model_has_its_price_and_its_own_notification()
 	{
 		for (var minute = 0; minute < 3; minute++)
 		{
@@ -142,7 +142,7 @@ public sealed class AiSessionTests
 
 		await Upload(Local(AiSessionStatus.Idle));
 
-		_sessions.Stored.Values.ShouldHaveSingleItem().CostUsd.ShouldBe(0);
+		_sessions.Stored.Values.ShouldHaveSingleItem().CostUsd!.Value.ShouldBe(0.000122, 1e-12);
 		_harness.Sender.Sent.ShouldHaveSingleItem().Title.ShouldBe("Modèle local : l'IA a terminé");
 
 		var stored = _harness.SettingsRepository.Stored!;

@@ -19,6 +19,7 @@ Build et tests verts en local avant chaque merge : la CI des PRs (`pull-request.
 - Changement d'API : le build de `WebApi` réécrit `LlmUsageMonitor.Front/openapi/llm-usage-monitor.json`, `pnpm gen:api` régénère le client ; commiter les deux.
 - Ce build démarre l'application sans base ni compte : tout service qui ouvre la base à sa construction s'exclut via `OpenApiGeneration.IsRunning`.
 - Schéma SQLite : créé au démarrage par `SqliteStorageInitializer` (`CREATE … IF NOT EXISTS`), sans migration ; une colonne ajoutée à une table existante demande un `ALTER TABLE`.
+- Nouveau modèle local : ajouter son prix fictif à `TokenPricing.LocalPrices`, sous son nom exact dans Ollama ; sinon ses tokens restent sans prix.
 - Dépôt public : aucune adresse, aucun compte ni sujet ntfy.
 - Le serveur ne commande jamais un poste : il propose un réglage des sessions, seul `llm-usage review` l'applique, après l'accord donné dans un terminal du poste.
 - CSP de prod : un script inline ou un appel vers un nouvel hôte s'ajoute dans `ProductionHosting.ContentSecurityPolicy`.

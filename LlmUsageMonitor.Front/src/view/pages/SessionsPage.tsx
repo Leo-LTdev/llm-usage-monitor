@@ -86,7 +86,7 @@ export const SessionsPage = () => {
 			<PageHeader overline="04 / Sessions" title="Sessions">
 				<Typography variant="body2" sx={{ color: "text.secondary" }}>
 					The Claude Code sessions of your workstations, live on Linux and every minute elsewhere, and every minute the local models loaded by Ollama. Gemini does not
-					publish the state of its own. The cost is the API equivalent; a local model is free.
+					publish the state of its own. The cost is the API equivalent; for a local model, what a host would charge for it.
 				</Typography>
 			</PageHeader>
 			<QueryError query={query} subject="the sessions" />

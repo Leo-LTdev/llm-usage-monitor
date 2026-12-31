@@ -66,17 +66,31 @@ public sealed class TokenUsageTests
 		_machines.Stored["pc-1"].ShouldBe(new UsageMachine("pc-1", "PC bureau", Now));
 	}
 
-	[Fact]
-	public async Task A_local_model_is_free_even_when_the_price_table_knows_its_name()
+	[Theory]
+	[InlineData("gpt-oss:20b", 0.05, 0.03, 0.2)]
+	[InlineData("gemma4:12b", 0.07, 0.035, 0.15)]
+	[InlineData("qwen4:35b-a3b", 0.06, 0.003, 0.36)]
+	public async Task A_local_model_costs_what_a_host_charges_for_it(string model, double input, double cacheRead, double output)
 	{
-		var result = (await _service.Upload(Upload(
-			new(Provider.Local, "gemma4:12b", CurrentHour, new(1_000, 200, 0, 300)),
-			new(Provider.Local, "claude-opus-5", CurrentHour, new(1_000, 0, 0, 0))), Token)).ShouldSucceed();
-		var report = (await _service.Get(TokenUsageRange.Last24Hours, null, null, Token)).ShouldSucceed();
+		var result = (await _service.Upload(Upload(new TokenUsageBucketUpload(Provider.Local, model, CurrentHour, new(1_000_000, 1_000_000, 0, 1_000_000))), Token)).ShouldSucceed();
+		var row = (await _service.Get(TokenUsageRange.Last24Hours, null, null, Token)).ShouldSucceed().Rows.ShouldHaveSingleItem();
 
-		result.ShouldBe(new(2, 0));
-		report.Rows.Count.ShouldBe(2);
-		report.Rows.ShouldAllBe(row => row.CostUsd == 0 && row.CacheSavingsUsd == 0 && row.UnpricedTokens == 0 && row.CostByType == TokenCostByType.Zero);
+		result.ShouldBe(new(1, 0));
+		row.CostUsd!.Value.ShouldBe(input + cacheRead + output, 1e-9);
+		row.CostByType!.Input.ShouldBe(input, 1e-9);
+		row.CostByType.CacheRead.ShouldBe(cacheRead, 1e-9);
+		row.CostByType.Output.ShouldBe(output, 1e-9);
+	}
+
+	[Fact]
+	public async Task A_local_model_never_takes_the_price_of_a_paid_model_of_the_same_name()
+	{
+		var result = (await _service.Upload(Upload(new TokenUsageBucketUpload(Provider.Local, "claude-opus-5", CurrentHour, new(1_000, 0, 0, 0))), Token)).ShouldSucceed();
+		var row = (await _service.Get(TokenUsageRange.Last24Hours, null, null, Token)).ShouldSucceed().Rows.ShouldHaveSingleItem();
+
+		result.ShouldBe(new(1, 1));
+		row.CostUsd.ShouldBeNull();
+		row.UnpricedTokens.ShouldBe(1_000);
 	}
 
 	[Fact]

@@ -30,11 +30,13 @@ L'onglet Sessions liste les sessions Claude Code des postes : au travail, en att
 Un modèle qu'un poste fait tourner avec Ollama est suivi comme les autres, sous le nom « Local » :
 
 - Tableau de bord : le dernier modèle de chaque poste, ce qu'il fait, et les tokens des dernières 24 h ;
-- Usage : ses tokens, gratuits ;
+- Usage : ses tokens, à un prix fictif ;
 - Sessions : de son chargement à son déchargement ;
 - Réglages : la notification de fin d'un long travail.
 
 Il n'a ni abonnement ni limite : rien à lire, à déclencher ou à historiser.
+
+Il ne coûte rien, mais il est compté comme une IA payante : au prix médian des hébergeurs qui vendent le même modèle, relevé le 31 décembre 2026 dans la table de LiteLLM et sur OpenRouter. `gemma4:12b` prend celui de Gemma 3 12B : un seul hébergeur le vend, plus cher que les plus gros Gemma 4. Ces prix sont dans `TokenPricing.LocalPrices`. Un modèle qui n'y est pas garde ses tokens, sans prix (« Unpriced »).
 
 - Il faut le collecteur 0.11 ou plus récent, après la mise à jour du serveur, et Ollama en service systemd (`ollama.service`) : Linux seulement.
 - Le collecteur lit le journal du service, chaque minute : le nom du modèle et le nombre de tokens, jamais une question ni une réponse. Une réponse arrêtée en route est comptée.

@@ -9,6 +9,19 @@ namespace LlmUsageMonitor.Core.Rules;
 public static partial class TokenPricing
 {
 	/// <summary>
+	///     What a host charges for each local model, by its exact name in Ollama: running it is free, this price is fictional.
+	///     The median of the hosts that sell the same model, in the LiteLLM table and on OpenRouter on 2026-12-31. A single
+	///     host sells Gemma 4 12B, above the price of the larger ones: it takes the price of Gemma 3 12B, half of it for the
+	///     cache, as the other Gemma 4.
+	/// </summary>
+	private static readonly Dictionary<string, ModelPrice> LocalPrices = new ModelPrice[]
+	{
+		new("gpt-oss:20b", 0.05e-6, 0.2e-6, 0.03e-6, null),
+		new("gemma4:12b", 0.07e-6, 0.15e-6, 0.035e-6, null),
+		new("qwen4:35b-a3b", 0.06e-6, 0.36e-6, 0.003e-6, null)
+	}.ToDictionary(price => price.Model, StringComparer.Ordinal);
+
+	/// <summary>
 	///     The price table keys a model name may match, by order of preference: the exact name, then the name without its
 	///     release date (<c>claude-haiku-4-5-20251001</c> → <c>claude-haiku-4-5</c>), then the Claude name with its version
 	///     dots written as dashes, as GitHub Copilot names them (<c>claude-sonnet-4.5</c> → <c>claude-sonnet-4-5</c>).
@@ -21,12 +34,12 @@ public static partial class TokenPricing
 	}
 
 	/// <summary>
-	///     Returns the price of the first candidate of <paramref name="model" /> found in <paramref name="prices" />. A local
-	///     model is free.
+	///     Returns the price of the first candidate of <paramref name="model" /> found in <paramref name="prices" />, or the
+	///     fictional one of a local model.
 	/// </summary>
 	public static ModelPrice? Resolve(Provider provider, string model, IReadOnlyDictionary<string, ModelPrice> prices)
 	{
-		if (provider == Provider.Local) return new(model, 0, 0, 0, 0);
+		if (provider == Provider.Local) return LocalPrices.GetValueOrDefault(model);
 		return Candidates(model).Select(candidate => prices.GetValueOrDefault(candidate)).FirstOrDefault(price => price is { });
 	}
 

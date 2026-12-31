@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getTokenUsageOptions } from "@/core/apis/generated/@tanstack/react-query.gen";
 import { providerColor, providerLabel } from "@/core/dashboard";
 import { sessionState } from "@/core/sessions";
-import { fmtTokens, totalTokens } from "@/core/usage";
+import { fmtTokens, fmtUsd, summarize } from "@/core/usage";
 import { useAiSessions } from "@hooks/useAiSessions";
 import { ProviderLogo } from "./ProviderLogo";
 
@@ -16,7 +16,7 @@ export const LocalModels = ({ now }: { now: number }) => {
 
 	// The report lists the open sessions first, then the last ones.
 	const last = report.machines.flatMap((machine) => sessions.find((session) => session.machineId === machine.id) ?? []);
-	const tokens = usage?.rows.filter((row) => row.provider === "local").reduce((sum, row) => sum + totalTokens(row.tokens), 0);
+	const used = usage && summarize(usage, "cost").providers.find((summary) => summary.provider === "local");
 
 	return (
 		<Grid size={{ xs: 12, md: 6, xl: 4 }}>
@@ -43,9 +43,9 @@ export const LocalModels = ({ now }: { now: number }) => {
 						);
 					})}
 				</Stack>
-				{tokens !== undefined && (
+				{used && (
 					<Typography variant="body2" sx={{ color: "text.secondary", mt: 1.5 }}>
-						{fmtTokens(tokens)} tokens over the last 24 h, free.
+						{fmtTokens(used.tokens)} tokens over the last 24 h{used.priced && `, an API equivalent of ${fmtUsd(used.cost)}`}.
 					</Typography>
 				)}
 			</Paper>
