@@ -180,11 +180,15 @@ export function sortLines<T extends ModelLine | DayLine>(lines: T[], { key, dire
 }
 
 const usdFormat = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" });
+const smallUsdFormat = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol", maximumSignificantDigits: 2 });
 const compactFormat = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
 const percentFormat = new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** $283.27 */
-export const fmtUsd = (value: number) => usdFormat.format(value);
+/** $283.27 · $0.0034 under a cent, as most answers of a local model · <$0.0001 */
+export function fmtUsd(value: number): string {
+	if (value <= 0 || value >= 0.01) return usdFormat.format(value);
+	return value < 0.0001 ? `<${smallUsdFormat.format(0.0001)}` : smallUsdFormat.format(value);
+}
 /** 598M · 1.84M · 313K */
 export const fmtTokens = (value: number) => compactFormat.format(value);
 /** 49.9% */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { TokenUsageReport, TokenUsageRow } from "@/core/apis/generated/types.gen";
-import { sortLines, steps, summarize } from "@/core/usage";
+import { fmtUsd, sortLines, steps, summarize } from "@/core/usage";
 
 const day = (date: number) => new Date(2026, 8, date).toISOString();
 
@@ -57,6 +57,19 @@ describe("usage report", () => {
 		expect(summary.total).toMatchObject({ cost: 30, tokens: 2200, unpricedTokens: 0 });
 		expect(summary.providers.at(-1)).toMatchObject({ provider: "local", cost: 0, tokens: 1100, priced: true });
 		expect(summary.chart.map((point) => point.local)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+	});
+
+	it("keeps an amount under a cent readable", () => {
+		expect([0, 0.00000011, 0.0001, 0.0034, 0.00999, 0.01, 0.054, 283.274].map(fmtUsd)).toEqual([
+			"$0.00",
+			"<$0.0001",
+			"$0.0001",
+			"$0.0034",
+			"$0.01",
+			"$0.01",
+			"$0.05",
+			"$283.27",
+		]);
 	});
 
 	it("fills the empty days of the chart with zero", () => {
