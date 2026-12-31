@@ -74,8 +74,8 @@ Ne pas copier le fichier seul pendant que le service tourne : les dernières éc
 
 | Données | Durée |
 | --- | --- |
-| `usage_snapshots`, `resets`, `trigger_runs`, `reset_credit_runs` terminés | `App:HistoryRetentionDays` : 730 jours par défaut, jamais moins de 30 |
-| `token_usage`, `settings`, `provider_states`, `model_prices`, `usage_machines`, `data_protection_keys` | sans expiration |
+| `usage_snapshots`, `resets`, `trigger_runs`, `ai_sessions`, `reset_credit_runs` terminés | `App:HistoryRetentionDays` : 730 jours par défaut, jamais moins de 30 |
+| `token_usage`, `settings`, `session_setups`, `provider_states`, `model_prices`, `usage_machines`, `data_protection_keys` | sans expiration |
 
 La purge passe au démarrage, puis chaque jour (`SqliteRetention`). Les tâches Hangfire vivent en mémoire : au redémarrage, la première lecture de chaque provider les reprogramme.
 

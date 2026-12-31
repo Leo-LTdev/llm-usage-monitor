@@ -8,7 +8,7 @@ Trace des décisions du projet d'origine : [PRD](https://github.com/Elyspio/llm-
 
 `aspire run` lance l'application en local ; les CLIs suivis (`claude`, `codex`, `agy`) doivent être connectés ; `App:DisabledProviders` coupe les autres.
 
-Build et tests verts en local avant chaque merge : les PRs n'ont pas de CI.
+Build et tests verts en local avant chaque merge : la CI des PRs (`pull-request.yml`) vérifie le build, le lint, les types et les failles connues, pas les tests. La publication d'un tag les relance tous.
 
 - Backend : `dotnet build LlmUsageMonitor.slnx`, puis `dotnet test --solution LlmUsageMonitor.slnx`.
 - `LlmUsageMonitor.Front/` et `LlmUsageMonitor.Collector/` : `pnpm install`, `pnpm check`, `pnpm test`, `pnpm build`.
