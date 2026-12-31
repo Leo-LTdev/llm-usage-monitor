@@ -47,7 +47,16 @@ describe("usage report", () => {
 			["codex", 10, 10 / 90],
 			["copilot", 0, 0],
 			["gemini", 0, 0],
+			["local", 0, 0],
 		]);
+	});
+
+	it("counts the tokens of a local model, free rather than unpriced", () => {
+		const summary = summarize({ ...report, rows: [row(day(19), "claude", "claude-opus-5", 100, 30), row(day(22), "local", "gemma4:12b", 100, 0)] }, "cost");
+
+		expect(summary.total).toMatchObject({ cost: 30, tokens: 2200, unpricedTokens: 0 });
+		expect(summary.providers.at(-1)).toMatchObject({ provider: "local", cost: 0, tokens: 1100, priced: true });
+		expect(summary.chart.map((point) => point.local)).toEqual([0, 0, 0, 0, 0, 0, 0]);
 	});
 
 	it("fills the empty days of the chart with zero", () => {

@@ -12,7 +12,10 @@ public enum Provider
 	Copilot,
 
 	/// <summary>Gemini, through the Antigravity CLI: monitored only.</summary>
-	Gemini
+	Gemini,
+
+	/// <summary>The models a workstation runs itself with Ollama: only its collector follows them, there is no subscription to monitor.</summary>
+	Local
 }
 
 /// <summary>

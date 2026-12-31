@@ -41,7 +41,7 @@ public sealed class AiSessionService(
 				// Closed before the collector followed it: its last answer is the closest known time.
 				: previous is null && session.Status == AiSessionStatus.Closed ? session.LastActivityAt ?? now
 				: now;
-			var costs = session.Models.Select(usage => TokenPricing.Resolve(usage.Model, known) is { } price ? TokenPricing.Cost(usage.Tokens, price).Usd : (double?)null).ToList();
+			var costs = session.Models.Select(usage => TokenPricing.Resolve(session.Provider, usage.Model, known) is { } price ? TokenPricing.Cost(usage.Tokens, price).Usd : (double?)null).ToList();
 			return new AiSession(upload.MachineId, session.Provider, session.Id, session.Name ?? previous?.Name, session.Status, session.WaitingFor, since,
 				session.OpenedAt ?? previous?.OpenedAt, session.LastActivityAt ?? previous?.LastActivityAt, now,
 				session.Models.Aggregate(TokenCounts.Zero, (total, usage) => total.Add(usage.Tokens)), costs.Any(cost => cost is { }) ? costs.Sum() : null);
@@ -49,7 +49,7 @@ public sealed class AiSessionService(
 
 		var uploaded = upload.Sessions.Select(session => (session.Provider, session.Id)).ToHashSet();
 		changed.AddRange(stored.Values
-			.Where(session => session.Status != AiSessionStatus.Closed && !uploaded.Contains((session.Provider, session.Id)))
+			.Where(session => session.Status != AiSessionStatus.Closed && upload.Providers?.Contains(session.Provider) != false && !uploaded.Contains((session.Provider, session.Id)))
 			.Select(session => session with { Status = AiSessionStatus.Closed, WaitingFor = null, StatusSince = now, SeenAt = now }));
 
 		await sessions.Save(changed, cancellationToken);

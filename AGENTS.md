@@ -1,6 +1,6 @@
 # LLM Usage Monitor
 
-Surveille l'usage des abonnements Claude Code, Codex, Gemini (CLI `agy` d'Antigravity) et Copilot, et relance une fenêtre d'usage après un reset. Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor) : SQLite et Tailscale à la place de MongoDB et Keycloak.
+Surveille l'usage des abonnements Claude Code, Codex, Gemini (CLI `agy` d'Antigravity) et Copilot, et relance une fenêtre d'usage après un reset ; suit aussi les modèles locaux d'Ollama (`Provider.Local`, sans abonnement ni limite, lus par le seul collecteur). Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor) : SQLite et Tailscale à la place de MongoDB et Keycloak.
 
 Trace des décisions du projet d'origine : [PRD](https://github.com/Elyspio/llm-usage-monitor/issues/19), [map Wayfinder](https://github.com/Elyspio/llm-usage-monitor/issues/1).
 

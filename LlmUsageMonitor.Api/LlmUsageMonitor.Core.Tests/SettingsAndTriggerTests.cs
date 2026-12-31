@@ -295,6 +295,7 @@ public sealed class TriggerServiceTests
 	[Theory]
 	[InlineData(Provider.Copilot)]
 	[InlineData(Provider.Gemini)]
+	[InlineData(Provider.Local)]
 	public async Task A_monitored_only_provider_is_never_triggered(Provider provider)
 	{
 		var harness = new TestHarness();

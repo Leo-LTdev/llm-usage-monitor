@@ -67,6 +67,19 @@ public sealed class TokenUsageTests
 	}
 
 	[Fact]
+	public async Task A_local_model_is_free_even_when_the_price_table_knows_its_name()
+	{
+		var result = (await _service.Upload(Upload(
+			new(Provider.Local, "gemma4:12b", CurrentHour, new(1_000, 200, 0, 300)),
+			new(Provider.Local, "claude-opus-5", CurrentHour, new(1_000, 0, 0, 0))), Token)).ShouldSucceed();
+		var report = (await _service.Get(TokenUsageRange.Last24Hours, null, null, Token)).ShouldSucceed();
+
+		result.ShouldBe(new(2, 0));
+		report.Rows.Count.ShouldBe(2);
+		report.Rows.ShouldAllBe(row => row.CostUsd == 0 && row.CacheSavingsUsd == 0 && row.UnpricedTokens == 0 && row.CostByType == TokenCostByType.Zero);
+	}
+
+	[Fact]
 	public async Task A_billed_cost_is_kept_as_is_whatever_the_price_table_says()
 	{
 		var billed = new BilledCost(0.3, 0.15, 0.05, 1.5, 2.85);

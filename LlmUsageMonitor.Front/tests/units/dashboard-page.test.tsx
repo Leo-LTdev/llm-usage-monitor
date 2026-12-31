@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vite-plus/test";
+import type { AiSession } from "@/core/apis/generated/types.gen";
 import { DashboardPage } from "@pages/DashboardPage";
 import { apiUrl, claude, codex, copilot, dashboard, degradedClaude, gemini, hour, iso, run } from "./fixtures";
 import { mockApi, renderPage as render, testQueryClient } from "./render";
@@ -53,6 +54,63 @@ describe("DashboardPage", () => {
 		const windows = within(screen.getByRole("region", { name: "Quota timeline" })).getByRole("region", { name: "Gemini windows" });
 		expect(within(windows).getByText("Weekly")).toBeTruthy();
 		expect(within(windows).getByText("100%")).toBeTruthy();
+	});
+
+	it("shows the last local model of each workstation once one has run", async () => {
+		const local = (fields: Partial<AiSession>): AiSession => ({
+			machineId: "pc-1",
+			provider: "local",
+			id: "ollama-2",
+			name: "gemma4:12b",
+			status: "busy",
+			waitingFor: null,
+			statusSince: iso(-2 * 60_000),
+			openedAt: iso(-5 * 60_000),
+			lastActivityAt: null,
+			seenAt: iso(-30_000),
+			tokens: { input: 1_000, cacheRead: 0, cacheWrite: 0, output: 200 },
+			costUsd: 0,
+			...fields,
+		});
+		const row = (provider: "claude" | "local", input: number) => ({
+			start: iso(-hour),
+			provider,
+			model: provider,
+			tokens: { input, cacheRead: 0, cacheWrite: 0, output: 0 },
+			costUsd: 0,
+			cacheSavingsUsd: 0,
+			costByType: null,
+			unpricedTokens: 0,
+		});
+		const sessions = [local({ provider: "claude", id: "s1", name: "Home server" }), local({}), local({ id: "ollama-1", name: "gpt-oss:20b", status: "closed" })];
+		server.use(
+			http.get(`${apiUrl}/api/sessions`, () => HttpResponse.json({ sessions, machines: [{ id: "pc-1", name: "Tower", lastUploadAt: iso(0) }] })),
+			http.get(`${apiUrl}/api/token-usage`, () =>
+				HttpResponse.json({
+					from: iso(-24 * hour),
+					to: iso(0),
+					step: "hour",
+					timeZone: "UTC",
+					machines: [],
+					rows: [row("local", 1_500), row("local", 500), row("claude", 9_000)],
+				})
+			)
+		);
+		renderPage();
+
+		const card = await screen.findByRole("region", { name: "Local" });
+		expect(within(card).getByText("gemma4:12b")).toBeTruthy();
+		expect(within(card).getByText("Working")).toBeTruthy();
+		expect(within(card).getByText("Tower · for 2 min")).toBeTruthy();
+		expect(await within(card).findByText("2k tokens over the last 24 h, free.")).toBeTruthy();
+		expect(within(card).queryByText(/gpt-oss:20b|Home server/)).toBeNull();
+	});
+
+	it("has no local card without a local model", async () => {
+		renderPage();
+
+		await screen.findByRole("region", { name: "Claude" });
+		expect(screen.queryByRole("region", { name: "Local" })).toBeNull();
 	});
 
 	it("keeps the last valid values greyed out with the error and the raw detail", async () => {

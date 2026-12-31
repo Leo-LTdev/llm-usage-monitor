@@ -3,14 +3,12 @@ import { Alert, Autocomplete, MenuItem, Stack, TextField, Typography } from "@mu
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { getSessionSetupsQueryKey, proposeSessionSetupMutation } from "@/core/apis/generated/@tanstack/react-query.gen";
-import type { AssistantSetup, Provider, ReasoningEffort, SessionSetup, WorkstationSetup } from "@/core/apis/generated/types.gen";
-import { providerLabel } from "@/core/dashboard";
+import type { AssistantSetup, ReasoningEffort, SessionSetup, WorkstationSetup } from "@/core/apis/generated/types.gen";
+import { providerLabel, type SubscriptionProvider, subscriptionProviders as assistants } from "@/core/dashboard";
 import { type FieldErrors, serverFieldErrors } from "@/core/settings.validation";
 import { SaveBar, SettingsSection, useDraft } from "./SettingsSection";
 
-const assistants: Provider[] = ["claude", "codex", "copilot", "gemini"];
-
-const models: Record<Provider, string[]> = {
+const models: Record<SubscriptionProvider, string[]> = {
 	claude: ["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"],
 	codex: ["gpt-6-luna"],
 	copilot: ["auto"],
@@ -18,14 +16,14 @@ const models: Record<Provider, string[]> = {
 };
 
 /** What each assistant accepts as a default in its settings file, same lists as the API. */
-const efforts: Record<Provider, ReasoningEffort[]> = {
+const efforts: Record<SubscriptionProvider, ReasoningEffort[]> = {
 	claude: ["low", "medium", "high", "xhigh"],
 	codex: ["low", "medium", "high", "xhigh", "max", "ultra"],
 	copilot: ["none", "low", "medium", "high", "xhigh", "max"],
 	gemini: [],
 };
 
-const notes: Record<Provider, string> = {
+const notes: Record<SubscriptionProvider, string> = {
 	claude: "Claude Code in a terminal. The Claude app keeps the model and the effort last picked in it; the prompt applies to both.",
 	codex: "Every Codex session.",
 	copilot: "Copilot CLI only.",
@@ -37,7 +35,7 @@ export function SessionSetupSection({ workstation }: { workstation: WorkstationS
 	const { machineId, machineName, current, proposed } = workstation;
 	const queryClient = useQueryClient();
 	const { values, edit, settle } = useDraft<SessionSetup>(proposed ?? current);
-	const [assistant, setAssistant] = useState<Provider>(assistants.find((name) => current[name]) ?? "claude");
+	const [assistant, setAssistant] = useState<SubscriptionProvider>(assistants.find((name) => current[name]) ?? "claude");
 	const [errors, setErrors] = useState<FieldErrors>({});
 	const save = useMutation({
 		...proposeSessionSetupMutation(),
@@ -92,7 +90,7 @@ export function SessionSetupSection({ workstation }: { workstation: WorkstationS
 				helperText={errors.guide}
 			/>
 			<Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-start" } }}>
-				<TextField select label="AI" value={assistant} onChange={(event) => setAssistant(event.target.value as Provider)} sx={{ minWidth: 200 }}>
+				<TextField select label="AI" value={assistant} onChange={(event) => setAssistant(event.target.value as SubscriptionProvider)} sx={{ minWidth: 200 }}>
 					{assistants.map((name) => (
 						<MenuItem key={name} value={name} disabled={!current[name]}>
 							{current[name] ? providerLabel[name] : `${providerLabel[name]} (not installed)`}

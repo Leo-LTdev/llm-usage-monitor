@@ -23,7 +23,7 @@ public sealed class AiSessionsController(IAiSessionService sessions) : Controlle
 	}
 
 	/// <summary>
-	///     Stores the sessions of a workstation; those it had open and no longer sends are closed.
+	///     Stores the sessions of a workstation; those it had open and no longer sends are closed, for the providers it lists.
 	/// </summary>
 	[HttpPost(Name = "UploadAiSessions")]
 	[ProducesResponseType(StatusCodes.Status204NoContent)]

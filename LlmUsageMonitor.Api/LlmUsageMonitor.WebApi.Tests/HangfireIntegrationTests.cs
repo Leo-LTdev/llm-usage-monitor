@@ -70,7 +70,7 @@ public sealed class HangfireIntegrationTests(HangfireApiFactory factory) : IClas
 	{
 		var states = factory.Services.GetRequiredService<IProviderStateRepository>();
 
-		foreach (var provider in Enum.GetValues<Provider>())
+		foreach (var provider in Enum.GetValues<Provider>().Except([Provider.Local]))
 		{
 			await Eventually(async () => (await states.Get(provider, Token)).LastSuccessAt is { });
 		}

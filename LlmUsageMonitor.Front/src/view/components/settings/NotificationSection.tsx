@@ -25,7 +25,7 @@ type NotificationForm = Pick<NotificationSettingsView, "url" | "readFailureThres
 	events: Record<Provider, NotificationEvents>;
 };
 
-/** The server defaults, for the Copilot and Gemini events of settings saved before them. */
+/** The server defaults, for the providers absent from older settings. */
 const defaultEvents: NotificationEvents = {
 	triggerFailed: true,
 	authExpired: true,
@@ -39,11 +39,15 @@ const defaultEvents: NotificationEvents = {
 	sessionFinished: true,
 };
 
-/** Copilot and Gemini are monitored only: never triggered, without earned resets nor 5 h window. Only Claude Code tells its sessions. */
-const appliesTo = (event: keyof NotificationEvents, provider: Provider) =>
-	event === "sessionFinished"
-		? provider === "claude"
-		: (provider !== "copilot" && provider !== "gemini") || !["reset", "triggerFailed", "triggerSucceeded", "resetCreditSucceeded", "resetCreditFailed"].includes(event);
+/**
+ * Copilot and Gemini are monitored only: never triggered, without earned resets nor 5 h window. Only Claude Code and the local
+ * models tell their sessions, and a local model has nothing else.
+ */
+const appliesTo = (event: keyof NotificationEvents, provider: Provider) => {
+	if (event === "sessionFinished") return provider === "claude" || provider === "local";
+	if (provider === "local") return false;
+	return (provider !== "copilot" && provider !== "gemini") || !["reset", "triggerFailed", "triggerSucceeded", "resetCreditSucceeded", "resetCreditFailed"].includes(event);
+};
 
 /** Settings saved before these events notify them, as the server does. */
 const withDefaults = (events: NotificationEvents): NotificationEvents => ({
@@ -75,6 +79,7 @@ export function NotificationSection({ settings }: { settings: NotificationSettin
 			codex: withDefaults(settings.events.codex),
 			copilot: withDefaults(settings.events.copilot ?? defaultEvents),
 			gemini: withDefaults(settings.events.gemini ?? defaultEvents),
+			local: withDefaults(settings.events.local ?? defaultEvents),
 		},
 		readFailureThreshold: settings.readFailureThreshold,
 		credentialExpiryAlertDays: settings.credentialExpiryAlertDays,

@@ -81,7 +81,8 @@
                 "claude",
                 "codex",
                 "copilot",
-                "gemini"
+                "gemini",
+                "local"
               ]
             }
           },
@@ -156,7 +157,8 @@
                 "claude",
                 "codex",
                 "copilot",
-                "gemini"
+                "gemini",
+                "local"
               ]
             }
           }
@@ -498,7 +500,8 @@
                 "claude",
                 "codex",
                 "copilot",
-                "gemini"
+                "gemini",
+                "local"
               ]
             }
           }
@@ -1018,6 +1021,15 @@
             "items": {
               "$ref": "#/components/schemas/AiSessionUploadItem"
             }
+          },
+          "providers": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            }
           }
         }
       },
@@ -1298,6 +1310,16 @@
                 "$ref": "#/components/schemas/NotificationEvents"
               }
             ]
+          },
+          "local": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NotificationEvents"
+              }
+            ]
           }
         }
       },
@@ -1488,7 +1510,8 @@
           "claude",
           "codex",
           "copilot",
-          "gemini"
+          "gemini",
+          "local"
         ]
       },
       "ProviderDashboard": {

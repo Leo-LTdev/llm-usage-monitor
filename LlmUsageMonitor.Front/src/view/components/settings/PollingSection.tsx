@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { getDashboardQueryKey, getPollingSettingsQueryKey, updatePollingSettingsMutation } from "@/core/apis/generated/@tanstack/react-query.gen";
 import type { PollingSettings } from "@/core/apis/generated/types.gen";
-import { providerLabel, providers } from "@/core/dashboard";
+import { providerLabel, subscriptionProviders } from "@/core/dashboard";
 import { collect, type FieldErrors, serverFieldErrors, validateInterval } from "@/core/settings.validation";
 import { SaveBar, SettingsSection, useDraft } from "./SettingsSection";
 
@@ -66,7 +66,7 @@ export function PollingSection({ settings }: { settings: PollingSettings }) {
 					</TableRow>
 				</TableHead>
 				<TableBody>
-					{providers.map((provider) => {
+					{subscriptionProviders.map((provider) => {
 						const field = intervalField[provider];
 						return (
 							<TableRow key={provider}>

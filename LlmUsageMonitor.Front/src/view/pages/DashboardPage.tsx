@@ -1,4 +1,5 @@
 import { CircularProgress, Grid, Stack } from "@mui/material";
+import { LocalModels } from "@components/dashboard/LocalModels";
 import { ProviderColumn } from "@components/dashboard/ProviderColumn";
 import { UsageTimeline } from "@components/dashboard/UsageTimeline";
 import { PageHeader } from "@components/PageHeader";
@@ -28,6 +29,7 @@ export const DashboardPage = () => {
 								<ProviderColumn provider={provider} serviceUser={data.serviceUser} now={now} />
 							</Grid>
 						))}
+						<LocalModels now={now} />
 					</Grid>
 				</>
 			)}

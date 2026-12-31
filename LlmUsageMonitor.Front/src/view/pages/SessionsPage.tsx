@@ -1,32 +1,15 @@
-import { Box, Chip, type ChipProps, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { Box, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
-import { getAiSessionsOptions } from "@/core/apis/generated/@tanstack/react-query.gen";
 import type { AiSession } from "@/core/apis/generated/types.gen";
 import { providerColor, providerLabel } from "@/core/dashboard";
-import { fmtAgo, fmtSpan, fmtWhen } from "@/core/format";
+import { fmtAgo, fmtWhen } from "@/core/format";
+import { sessionState } from "@/core/sessions";
 import { fmtTokens, fmtUsd } from "@/core/usage";
-import { useNow } from "@/view/hooks/useNow";
+import { useAiSessions } from "@hooks/useAiSessions";
+import { useNow } from "@hooks/useNow";
 import { ProviderLogo } from "@components/dashboard/ProviderLogo";
 import { PageHeader } from "@components/PageHeader";
 import { QueryError } from "@components/QueryError";
-
-/** The workstations upload at least every minute: beyond, the state shown is the last one before it went to sleep or offline. */
-const STALE_MS = 3 * 60_000;
-
-/** What Claude Code waits for when a tool needs the approval of the user; the other waits are questions. */
-const approvals = ["permission prompt", "sandbox request", "worker request"];
-
-type State = { label: string; color: ChipProps["color"]; detail: string };
-
-function sessionState(session: AiSession, now: number): State {
-	const span = fmtSpan(now - Date.parse(session.statusSince));
-	if (session.status === "closed") return { label: "Closed", color: "default", detail: `${span} ago` };
-	if (now - Date.parse(session.seenAt) > STALE_MS) return { label: "No news", color: "default", detail: `workstation silent for ${fmtSpan(now - Date.parse(session.seenAt))}` };
-	if (session.status === "busy") return { label: "Working", color: "success", detail: `for ${span}` };
-	if (session.status === "idle") return { label: "Idle", color: "default", detail: `for ${span}` };
-	return { label: approvals.includes(session.waitingFor ?? "") ? "Needs your approval" : "Waiting for you", color: "warning", detail: `for ${span}` };
-}
 
 const tokenCount = ({ tokens }: AiSession) => tokens.input + tokens.cacheRead + tokens.cacheWrite + tokens.output;
 
@@ -89,7 +72,7 @@ const SessionRow = ({ session, machine, now }: { session: AiSession; machine?: s
 };
 
 export const SessionsPage = () => {
-	const query = useQuery({ ...getAiSessionsOptions(), refetchInterval: 5_000, refetchOnWindowFocus: true });
+	const query = useAiSessions();
 	const now = useNow(10_000);
 	const { data } = query;
 	const machines = new Map(data?.machines.map((machine) => [machine.id, machine.name]));
@@ -102,8 +85,8 @@ export const SessionsPage = () => {
 		<Stack spacing={2}>
 			<PageHeader overline="04 / Sessions" title="Sessions">
 				<Typography variant="body2" sx={{ color: "text.secondary" }}>
-					The Claude Code sessions of your workstations, live on Linux and every minute elsewhere; Gemini does not publish the state of its own. The cost is the API
-					equivalent.
+					The Claude Code sessions of your workstations, live on Linux and every minute elsewhere, and every minute the local models loaded by Ollama. Gemini does not
+					publish the state of its own. The cost is the API equivalent; a local model is free.
 				</Typography>
 			</PageHeader>
 			<QueryError query={query} subject="the sessions" />

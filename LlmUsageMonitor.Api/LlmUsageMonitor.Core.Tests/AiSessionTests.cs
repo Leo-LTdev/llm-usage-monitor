@@ -121,6 +121,44 @@ public sealed class AiSessionTests
 	}
 
 	[Fact]
+	public async Task Only_the_sessions_of_the_listed_providers_are_closed()
+	{
+		await Upload(Session(AiSessionStatus.Idle), Local(AiSessionStatus.Idle));
+
+		(await _service.Upload(new("pc-1", "PC bureau", [], [Provider.Local]), Token)).IsSuccess.ShouldBeTrue();
+
+		_sessions.Stored.Values.ToDictionary(session => session.Provider, session => session.Status)
+			.ShouldBe(new Dictionary<Provider, AiSessionStatus> { [Provider.Claude] = AiSessionStatus.Idle, [Provider.Local] = AiSessionStatus.Closed });
+	}
+
+	[Fact]
+	public async Task A_local_model_is_free_and_has_its_own_notification()
+	{
+		for (var minute = 0; minute < 3; minute++)
+		{
+			await Upload(Local(AiSessionStatus.Busy));
+			NextMinute();
+		}
+
+		await Upload(Local(AiSessionStatus.Idle));
+
+		_sessions.Stored.Values.ShouldHaveSingleItem().CostUsd.ShouldBe(0);
+		_harness.Sender.Sent.ShouldHaveSingleItem().Title.ShouldBe("Modèle local : l'IA a terminé");
+
+		var stored = _harness.SettingsRepository.Stored!;
+		_harness.SettingsRepository.Stored = stored with { Notifications = stored.Notifications with { Events = stored.Notifications.Events with { Local = NotificationEvents.Default with { SessionFinished = false } } } };
+		await Upload(Local(AiSessionStatus.Busy));
+		for (var minute = 0; minute < 3; minute++)
+		{
+			NextMinute();
+			await Upload(Local(AiSessionStatus.Busy));
+		}
+
+		await Upload(Local(AiSessionStatus.Idle));
+		_harness.Sender.Sent.Count.ShouldBe(1);
+	}
+
+	[Fact]
 	public async Task A_closed_session_sent_later_keeps_its_title_and_its_opening()
 	{
 		await Upload(Session(AiSessionStatus.Idle));
@@ -174,6 +212,11 @@ public sealed class AiSessionTests
 	private static AiSessionUploadItem Session(AiSessionStatus status)
 	{
 		return new(Provider.Claude, "s1", "Home server", status, null, TestHarness.Start.AddHours(-1), TestHarness.Start, [new("claude-opus-5", new(1_000_000, 0, 0, 100_000))]);
+	}
+
+	private static AiSessionUploadItem Local(AiSessionStatus status)
+	{
+		return new(Provider.Local, "ollama-1", "gemma4:12b", status, null, TestHarness.Start.AddHours(-1), TestHarness.Start, [new("gemma4:12b", new(1_000, 200, 0, 300))]);
 	}
 }
 

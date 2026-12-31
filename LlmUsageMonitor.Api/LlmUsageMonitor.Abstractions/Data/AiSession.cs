@@ -16,9 +16,10 @@ public enum AiSessionStatus
 public sealed record AiSessionModelUsage(string Model, TokenCounts Tokens);
 
 /// <summary>
-///     A session as its workstation sees it. Nothing of its conversation is sent.
+///     A session as its workstation sees it: of Claude Code, or of a local model from its loading to its unloading. Nothing
+///     of its conversation is sent.
 /// </summary>
-/// <param name="Name">Its title; the last known one is kept when absent.</param>
+/// <param name="Name">Its title, or the name of the local model; the last known one is kept when absent.</param>
 /// <param name="WaitingFor">What a waiting session is blocked on, as Claude Code writes it: <c>permission prompt</c>, <c>input needed</c>…</param>
 /// <param name="OpenedAt">When it was last opened; the last known time is kept when absent.</param>
 /// <param name="LastActivityAt">The last answer of the AI.</param>
@@ -36,7 +37,8 @@ public sealed record AiSessionUploadItem(
 /// <summary>
 ///     Every open session of a workstation, and the closed ones that changed since its last upload.
 /// </summary>
-public sealed record AiSessionUpload(string MachineId, string MachineName, IReadOnlyList<AiSessionUploadItem> Sessions)
+/// <param name="Providers">Those whose open sessions are all listed: the missing ones are closed. Absent from the collectors before 0.11: every provider.</param>
+public sealed record AiSessionUpload(string MachineId, string MachineName, IReadOnlyList<AiSessionUploadItem> Sessions, IReadOnlyList<Provider>? Providers = null)
 {
 	public const int MaxSessions = 500;
 	public const int MaxModels = 50;

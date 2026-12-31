@@ -78,6 +78,17 @@ describe("SessionsPage", () => {
 		expect(within(closed).getByText("Unpriced")).toBeTruthy();
 	});
 
+	it("shows a local model by its name, free", async () => {
+		const local = session({ provider: "local", name: "gemma4:12b", status: "busy", costUsd: 0 });
+		server.use(http.get(`${apiUrl}/api/sessions`, () => HttpResponse.json({ ...report, sessions: [local] })));
+		renderPage(<SessionsPage />);
+		await screen.findByRole("listitem", { name: "gemma4:12b" });
+
+		expect(row("gemma4:12b").getByTitle("Local")).toBeTruthy();
+		expect(row("gemma4:12b").getByText("Working")).toBeTruthy();
+		expect(row("gemma4:12b").getByText("$0.00")).toBeTruthy();
+	});
+
 	it("says so without any session, and when they cannot be loaded", async () => {
 		server.use(http.get(`${apiUrl}/api/sessions`, () => HttpResponse.json({ sessions: [], machines: [] })));
 		const page = renderPage(<SessionsPage />);

@@ -35,6 +35,7 @@ export type AiSessionUpload = {
     machineId: string;
     machineName: string;
     sessions: Array<AiSessionUploadItem>;
+    providers?: null | Array<Provider>;
 };
 
 export type AiSessionUploadItem = {
@@ -100,6 +101,7 @@ export type NotificationEventsByProvider = {
     codex: NotificationEvents;
     copilot?: null | NotificationEvents;
     gemini?: null | NotificationEvents;
+    local?: null | NotificationEvents;
 };
 
 export type NotificationKind = 'triggerFailed' | 'authExpired' | 'readFailed' | 'reset' | 'triggerSucceeded' | 'recovered' | 'authExpiring' | 'resetCreditSucceeded' | 'resetCreditFailed' | 'longReset' | 'sessionFinished' | 'sessionWaiting' | 'setupProposed';
@@ -143,7 +145,7 @@ export type ProblemDetails = {
     instance?: null | string;
 };
 
-export type Provider = 'claude' | 'codex' | 'copilot' | 'gemini';
+export type Provider = 'claude' | 'codex' | 'copilot' | 'gemini' | 'local';
 
 export type ProviderDashboard = {
     provider: Provider;
@@ -438,7 +440,7 @@ export type GetHistoryData = {
     body?: never;
     path?: never;
     query?: {
-        provider?: 'claude' | 'codex' | 'copilot' | 'gemini';
+        provider?: 'claude' | 'codex' | 'copilot' | 'gemini' | 'local';
         windowId?: string;
         range?: string;
         from?: string;
@@ -468,7 +470,7 @@ export type GetHistoryResponse = GetHistoryResponses[keyof GetHistoryResponses];
 export type TriggerProviderData = {
     body?: never;
     path: {
-        provider: 'claude' | 'codex' | 'copilot' | 'gemini';
+        provider: 'claude' | 'codex' | 'copilot' | 'gemini' | 'local';
     };
     query?: never;
     url: '/api/providers/{provider}/trigger';
@@ -690,7 +692,7 @@ export type GetDashboardResponse = GetDashboardResponses[keyof GetDashboardRespo
 export type ConsumeResetCreditData = {
     body: ConsumeResetCreditRequest;
     path: {
-        provider: 'claude' | 'codex' | 'copilot' | 'gemini';
+        provider: 'claude' | 'codex' | 'copilot' | 'gemini' | 'local';
     };
     query?: never;
     url: '/api/providers/{provider}/reset-credits/consume';

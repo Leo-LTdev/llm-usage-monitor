@@ -1,6 +1,6 @@
 # LLM Usage Monitor
 
-Application web qui surveille l'usage des abonnements Claude Code, Codex, Gemini (par Antigravity) et Copilot, garde jusqu'à deux ans d'historique, et relance une fenêtre d'usage après un reset.
+Application web qui surveille l'usage des abonnements Claude Code, Codex, Gemini (par Antigravity) et Copilot, garde jusqu'à deux ans d'historique, et relance une fenêtre d'usage après un reset. Suit aussi les modèles locaux qu'un poste fait tourner avec Ollama.
 
 Fork allégé de [Elyspio/llm-usage-monitor](https://github.com/Elyspio/llm-usage-monitor), pour une seule personne sur un petit serveur, avec ou sans Docker :
 
@@ -24,6 +24,21 @@ L'onglet Sessions liste les sessions Claude Code des postes : au travail, en att
 - Rien d'une conversation n'est envoyé ; le titre de la session reste sur le serveur, il n'est pas dans la notification.
 - Sous Linux avec systemd, l'état est envoyé dès qu'il change ; ailleurs, chaque minute. Un poste installé avant le collecteur 0.9 doit relancer `llm-usage install`.
 - Codex, Copilot et Gemini ne sont pas suivis ici, ni les sessions lancées dans le cloud.
+
+## Modèles locaux
+
+Un modèle qu'un poste fait tourner avec Ollama est suivi comme les autres, sous le nom « Local » :
+
+- Tableau de bord : le dernier modèle de chaque poste, ce qu'il fait, et les tokens des dernières 24 h ;
+- Usage : ses tokens, gratuits ;
+- Sessions : de son chargement à son déchargement ;
+- Réglages : la notification de fin d'un long travail.
+
+Il n'a ni abonnement ni limite : rien à lire, à déclencher ou à historiser.
+
+- Il faut le collecteur 0.11 ou plus récent, après la mise à jour du serveur, et Ollama en service systemd (`ollama.service`) : Linux seulement.
+- Le collecteur lit le journal du service, chaque minute : le nom du modèle et le nombre de tokens, jamais une question ni une réponse. Une réponse arrêtée en route est comptée.
+- Le journal ne nomme le modèle qu'à son chargement : garder `OLLAMA_MAX_LOADED_MODELS=1`, sinon deux modèles chargés ensemble seraient confondus.
 
 ## Nouvelles sessions
 

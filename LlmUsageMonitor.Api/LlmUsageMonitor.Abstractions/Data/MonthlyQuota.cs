@@ -28,6 +28,7 @@ public static class ProviderNames
 		Provider.Codex => "Codex",
 		Provider.Copilot => "Copilot",
 		Provider.Gemini => "Gemini",
+		Provider.Local => "Modèle local",
 		_ => provider.ToString()
 	};
 

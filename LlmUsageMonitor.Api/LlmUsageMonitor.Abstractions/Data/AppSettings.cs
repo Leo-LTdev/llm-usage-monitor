@@ -165,9 +165,10 @@ public sealed record NotificationEvents(bool TriggerFailed, bool AuthExpired, bo
 
 /// <param name="Copilot">Absent from the settings saved before Copilot: the default events apply.</param>
 /// <param name="Gemini">Absent from the settings saved before Gemini: the default events apply.</param>
-public sealed record NotificationEventsByProvider(NotificationEvents Claude, NotificationEvents Codex, NotificationEvents? Copilot = null, NotificationEvents? Gemini = null)
+/// <param name="Local">Absent from the settings saved before the local models: the default events apply.</param>
+public sealed record NotificationEventsByProvider(NotificationEvents Claude, NotificationEvents Codex, NotificationEvents? Copilot = null, NotificationEvents? Gemini = null, NotificationEvents? Local = null)
 {
-	public static NotificationEventsByProvider Default => new(NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default);
+	public static NotificationEventsByProvider Default => new(NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default, NotificationEvents.Default);
 
 	public NotificationEvents For(Provider provider)
 	{
@@ -176,6 +177,7 @@ public sealed record NotificationEventsByProvider(NotificationEvents Claude, Not
 			Provider.Claude => Claude,
 			Provider.Codex => Codex,
 			Provider.Gemini => Gemini ?? NotificationEvents.Default,
+			Provider.Local => Local ?? NotificationEvents.Default,
 			_ => Copilot ?? NotificationEvents.Default
 		};
 	}

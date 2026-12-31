@@ -21,10 +21,12 @@ public static partial class TokenPricing
 	}
 
 	/// <summary>
-	///     Returns the price of the first candidate of <paramref name="model" /> found in <paramref name="prices" />.
+	///     Returns the price of the first candidate of <paramref name="model" /> found in <paramref name="prices" />. A local
+	///     model is free.
 	/// </summary>
-	public static ModelPrice? Resolve(string model, IReadOnlyDictionary<string, ModelPrice> prices)
+	public static ModelPrice? Resolve(Provider provider, string model, IReadOnlyDictionary<string, ModelPrice> prices)
 	{
+		if (provider == Provider.Local) return new(model, 0, 0, 0, 0);
 		return Candidates(model).Select(candidate => prices.GetValueOrDefault(candidate)).FirstOrDefault(price => price is { });
 	}
 

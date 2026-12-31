@@ -168,7 +168,7 @@ describe("SettingsPage", () => {
 			within(table)
 				.getAllByRole("columnheader")
 				.map((header) => header.textContent)
-		).toEqual(["Event", "Claude", "Codex", "Copilot", "Gemini"]);
+		).toEqual(["Event", "Claude", "Codex", "Copilot", "Gemini", "Local"]);
 		const triggerFailed = within(table).getByRole("row", { name: /Automatic trigger failed/ });
 		expect((within(triggerFailed).getByRole("switch", { name: "Automatic trigger failed — Claude" }) as HTMLInputElement).checked).toBe(true);
 		expect((within(triggerFailed).getByRole("switch", { name: "Automatic trigger failed — Codex" }) as HTMLInputElement).checked).toBe(false);
@@ -205,13 +205,21 @@ describe("SettingsPage", () => {
 			});
 	});
 
-	it("notifies the end of the long runs of Claude only, on by default for older settings", async () => {
+	it("notifies the end of the long runs of Claude and of the local models only, on by default for older settings", async () => {
 		renderPage();
 		const table = await screen.findByRole("table", { name: "Notified events per provider" });
-		const row = within(table).getByRole("row", { name: /^Session/ });
+		const switches = within(within(table).getByRole("row", { name: /^Session/ })).getAllByRole("switch") as HTMLInputElement[];
 
-		expect((within(row).getByRole("switch") as HTMLInputElement).checked).toBe(true);
-		expect(within(row).getByRole("switch").getAttribute("aria-label")).toMatch(/Claude$/);
+		expect(switches.map((control) => control.getAttribute("aria-label"))).toEqual(["Session · done or waiting — Claude", "Session · done or waiting — Local"]);
+		expect(switches.every((control) => control.checked)).toBe(true);
+		// A local model has no login, limit nor trigger to tell about.
+		expect(within(table).getAllByRole("switch", { name: /— Local$/ })).toHaveLength(1);
+	});
+
+	it("does not offer to read, start nor set up a local model", async () => {
+		renderPage();
+
+		expect(within(await screen.findByRole("table", { name: "Reading intervals" })).queryByText("Local")).toBeNull();
 	});
 
 	it("shows the saved values when coming back to the page", async () => {

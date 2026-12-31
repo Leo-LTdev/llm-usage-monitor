@@ -30,7 +30,7 @@ public sealed class TokenUsageService(
 				bucket.Hour.ToUniversalTime(),
 				bucket.Tokens,
 				bucket.Cost is { } billed ? TokenPricing.Billed(billed)
-				: TokenPricing.Resolve(bucket.Model, known) is { } price ? TokenPricing.Cost(bucket.Tokens, price)
+				: TokenPricing.Resolve(bucket.Provider, bucket.Model, known) is { } price ? TokenPricing.Cost(bucket.Tokens, price)
 				: null))
 			.ToList();
 
@@ -75,7 +75,7 @@ public sealed class TokenUsageService(
 					priced.Count > 0 ? priced.Sum(bucket => bucket.Cost!.Usd) : null,
 					priced.Count > 0 ? priced.Sum(bucket => bucket.Cost!.CacheSavingsUsd) : null,
 					priced.Count > 0
-						? priced.Aggregate(TokenCostByType.Zero, (total, bucket) => total.Add(bucket.Cost!.ByType ?? TokenPricing.Split(bucket.Tokens, bucket.Cost.Usd, TokenPricing.Resolve(bucket.Model, known))))
+						? priced.Aggregate(TokenCostByType.Zero, (total, bucket) => total.Add(bucket.Cost!.ByType ?? TokenPricing.Split(bucket.Tokens, bucket.Cost.Usd, TokenPricing.Resolve(bucket.Provider, bucket.Model, known))))
 						: null,
 					group.Where(bucket => bucket.Cost is null).Sum(bucket => Total(bucket.Tokens)));
 			})
