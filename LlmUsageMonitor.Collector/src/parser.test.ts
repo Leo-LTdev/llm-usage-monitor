@@ -4,12 +4,14 @@ import {
 	bucketKey,
 	emptyClaudeFileState,
 	emptyCodexFileState,
+	emptyOllamaState,
 	emptyState,
 	parseBucketKey,
 	prune,
 	readClaudeLine,
 	readCodexLine,
 	readCopilotLine,
+	readOllamaLine,
 	splitLines,
 } from "./parser";
 
@@ -275,5 +277,107 @@ describe("Copilot billing", () => {
 		prune(state, hour + 61 * 24 * 3_600_000, 60);
 
 		expect(state).toEqual(emptyState());
+	});
+});
+
+describe("Ollama journal", () => {
+	const at = (minute: number) => Date.parse("2026-12-31T04:00:00.000Z") + minute * 60_000;
+	const loading = (model: string) =>
+		`time=2026-12-31T05:00:00.000+01:00 level=INFO source=images.go:431 msg="template selection" model=${model} selected=renderer_parser renderer=gemma4`;
+	const slot = (task: number, step: string) => `slot   operator(): id  0 | task ${task} | ${step}`;
+	/** The steps of a request that reads <prompt> tokens, <cached> of them from the cache, as the runner writes them. */
+	const reading = (task: number, prompt: number, cached: number) => [
+		slot(task, "processing task, is_child = 0"),
+		slot(task, `new prompt, n_ctx_slot = 32768, n_keep = 4, task.n_tokens = ${prompt}`),
+		slot(task, `cached n_tokens = ${cached}, memory_seq_rm [${cached}, end)`),
+		slot(task, `cached n_tokens = ${prompt - 4}, memory_seq_rm [${prompt - 4}, end)`),
+	];
+	const answering = (task: number, evaluated: number, output: number, kept: number) => [
+		slot(task, `prompt eval time =     627.81 ms /   ${evaluated} tokens (    2.93 ms per token,   340.87 tokens per second)`),
+		slot(task, `       eval time =    2918.66 ms /   ${output} tokens (    7.82 ms per token,   127.80 tokens per second)`),
+		slot(task, `stop processing: n_tokens = ${kept}, truncated = 0`),
+	];
+
+	const follow = () => {
+		const state = emptyState();
+		const ollama = emptyOllamaState();
+		return { state, ollama, read: (minute: number, ...lines: string[]) => lines.forEach((line) => readOllamaLine(state, ollama, at(minute), line)) };
+	};
+
+	it("counts the tokens of a request under the model in memory, those of the cache apart", () => {
+		const { state, ollama, read } = follow();
+		read(0, loading("registry.ollama.ai/library/gemma4:12b"));
+		read(1, ...reading(0, 214, 0), ...answering(0, 214, 374, 587));
+		read(2, ...reading(9, 600, 580), ...answering(9, 20, 100, 699));
+
+		const tokens = { input: 234, cacheRead: 580, cacheWrite: 0, output: 474 };
+		expect(state.buckets).toEqual({ "local|gemma4:12b|2026-12-31T04:00:00.000Z": tokens });
+		expect(ollama.loaded).toEqual({
+			id: "ollama:2026-12-31T04:00:00.000Z",
+			model: "gemma4:12b",
+			openedAt: "2026-12-31T04:00:00.000Z",
+			lastActivityAt: "2026-12-31T04:02:00.000Z",
+			tokens,
+		});
+		expect(ollama.requests).toEqual({});
+	});
+
+	it("knows a request being answered, then counts what was read and written of an answer stopped by the user", () => {
+		const { ollama, read } = follow();
+		read(0, loading("registry.ollama.ai/library/gemma4:12b"), ...reading(32, 33, 0));
+		expect(Object.keys(ollama.requests)).toEqual(["32"]);
+
+		read(1, "srv          stop: cancel task, id_task = 32", slot(32, "stop processing: n_tokens = 280, truncated = 0"));
+		expect(ollama.requests).toEqual({});
+		expect(ollama.loaded?.tokens).toEqual({ input: 33, cacheRead: 0, cacheWrite: 0, output: 247 });
+	});
+
+	it("counts only what was read of a prompt stopped before its end", () => {
+		const { ollama, read } = follow();
+		read(0, loading("registry.ollama.ai/library/gemma4:12b"), ...reading(0, 9000, 1000), slot(0, "stop processing: n_tokens = 3048, truncated = 0"));
+
+		expect(ollama.loaded?.tokens).toEqual({ input: 2048, cacheRead: 1000, cacheWrite: 0, output: 0 });
+	});
+
+	it("starts a session at each loading: the tasks start again from 0", () => {
+		const { state, ollama, read } = follow();
+		read(0, loading("registry.ollama.ai/library/gemma4:12b"), ...reading(0, 20, 0), ...answering(0, 20, 5, 24));
+		read(1, ...reading(8, 20, 0), loading("registry.ollama.ai/library/gpt-oss:20b"));
+		read(2, ...reading(0, 30, 0), ...answering(0, 30, 5, 34));
+
+		expect(Object.values(ollama.closed)).toMatchObject([{ model: "gemma4:12b", tokens: { input: 20, output: 5 } }]);
+		expect(ollama.loaded).toMatchObject({ model: "gpt-oss:20b", tokens: { input: 30, output: 5 } });
+		expect(ollama.requests).toEqual({});
+		expect(Object.keys(state.buckets)).toHaveLength(2);
+	});
+
+	it("keeps the counts of a journal read twice", () => {
+		const { state, read } = follow();
+		const lines = [loading("registry.ollama.ai/library/gemma4:12b"), ...reading(0, 20, 0), ...answering(0, 20, 5, 24)];
+		read(0, ...lines);
+		readOllamaLine(state, emptyOllamaState(), at(0), lines[0]);
+		const again = emptyOllamaState();
+		lines.forEach((line) => readOllamaLine(state, again, at(0), line));
+
+		expect(Object.values(state.buckets)).toEqual([{ input: 20, cacheRead: 0, cacheWrite: 0, output: 5 }]);
+		expect(again.loaded?.tokens).toEqual({ input: 20, cacheRead: 0, cacheWrite: 0, output: 5 });
+	});
+
+	it("shows the origin of a model that does not come from the library of Ollama", () => {
+		const { ollama, read } = follow();
+		read(0, loading("registry.ollama.ai/someone/model:7b"));
+		expect(ollama.loaded?.model).toBe("someone/model:7b");
+		read(1, loading("hf.co/someone/model:Q4"));
+		expect(ollama.loaded?.model).toBe("hf.co/someone/model:Q4");
+	});
+
+	it("ignores the other lines, and a request without a known model", () => {
+		const { state, ollama, read } = follow();
+		read(0, ...reading(0, 20, 0), ...answering(0, 20, 5, 24), '[GIN] 2026/12/31 - 04:09:05 | 200 |    3.74s |       127.0.0.1 | POST     "/api/chat"', "");
+		read(1, loading("registry.ollama.ai/library/gemma4:12b"), slot(3, "stop processing: n_tokens = 24, truncated = 0"));
+
+		expect(state).toEqual(emptyState());
+		expect(ollama.closed).toEqual({});
+		expect(ollama.loaded?.lastActivityAt).toBeUndefined();
 	});
 });

@@ -1,4 +1,5 @@
-export type LlmProvider = "claude" | "codex" | "copilot";
+/** `local`: the models the workstation runs itself, with Ollama. */
+export type LlmProvider = "claude" | "codex" | "copilot" | "local";
 
 /**
  * Token counts of an hour, in the LLM Usage Monitor contract: input excludes the cached input.
@@ -36,7 +37,7 @@ export type CollectorSettings = {
 };
 
 /** Where the session logs of a CLI are: the `.jsonl` files under <root>, at any depth. */
-export type LogSource = { kind: LlmProvider; root: string };
+export type LogSource = { kind: Exclude<LlmProvider, "local">; root: string };
 
 /**
  * - `uploaded`: the logs were read and every finished hour was sent.

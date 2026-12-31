@@ -5,11 +5,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { LlmUsageCollector } from "./collector";
+import type { JournalLine } from "./ollama";
 import type { OpenSession } from "./sessions";
 
 type Upload = {
 	machineId: string;
 	machineName: string;
+	providers: string[];
 	sessions: { id: string; name?: string; status: string; lastActivityAt?: string; models: { model: string; tokens: Record<string, number> }[] }[];
 	buckets: { provider: string; model: string; hour: string; tokens: Record<string, number>; cost?: Record<string, number> }[];
 };
@@ -19,6 +21,8 @@ let server: http.Server;
 let baseUrl: string;
 let uploads: { url?: string; authorization?: string; body: Upload }[];
 let openSessions: OpenSession[] | undefined;
+let journal: JournalLine[] | undefined;
+let loadedModels: string[] | undefined;
 let onUpload: ((url?: string) => void) | undefined;
 let responseStatus: number;
 let responseBody: string;
@@ -55,6 +59,8 @@ beforeEach(async () => {
 	await fs.promises.mkdir(path.join(root, "claude", "project-a"), { recursive: true });
 	uploads = [];
 	openSessions = undefined;
+	journal = undefined;
+	loadedModels = [];
 	onUpload = undefined;
 	responseStatus = 204;
 	responseBody = "nope";
@@ -76,6 +82,11 @@ afterEach(async () => {
 	await fs.promises.rm(root, { recursive: true, force: true });
 });
 
+/** A position that the journal does not know is ignored, as by journalctl. */
+async function* readJournal(cursor?: string) {
+	yield* journal!.slice(journal!.findIndex((line) => line.cursor === cursor) + 1);
+}
+
 const collector = (holder = "cli") =>
 	new LlmUsageCollector({
 		holder,
@@ -85,6 +96,7 @@ const collector = (holder = "cli") =>
 			{ kind: "copilot", root: path.join(root, "copilot") },
 		],
 		listSessions: async () => openSessions,
+		findOllama: () => journal && { readJournal, listLoaded: async () => loadedModels },
 		getSettings: () => ({ apiBaseUrl: baseUrl, machineName: "workstation" }),
 		now: () => now,
 	});
@@ -207,6 +219,121 @@ describe("collector", () => {
 			responseStatus = 204;
 
 			expect((await sync())[0][0].models).toEqual(tokens(2));
+		});
+	});
+
+	describe("local models", () => {
+		const openedAt = "2026-10-01T10:00:00.000Z";
+		const log = (time: string, ...messages: string[]) => messages.forEach((message) => journal!.push({ cursor: `s=${journal!.length}`, time: Date.parse(time), message }));
+		const load = (time: string, model: string) => log(time, `level=INFO msg="template selection" model=registry.ollama.ai/library/${model} selected=renderer_parser`);
+		const ask = (time: string, task: number) => log(time, `slot launch_slot_: id  0 | task ${task} | processing task, is_child = 0`);
+		const answer = (time: string, task: number) =>
+			log(
+				time,
+				`slot print_timing: id  0 | task ${task} | prompt eval time =     627.81 ms /    10 tokens (    2.93 ms per token,   340.87 tokens per second)`,
+				`slot print_timing: id  0 | task ${task} |        eval time =    2918.66 ms /     5 tokens (    7.82 ms per token,   127.80 tokens per second)`,
+				`slot      release: id  0 | task ${task} | stop processing: n_tokens = 14, truncated = 0`
+			);
+		const sync = async () => {
+			uploads = [];
+			await collector().sync();
+			return uploads.filter((upload) => upload.url === "/api/sessions").map((upload) => upload.body);
+		};
+		const session = (fields: object, requests = 1) => ({
+			provider: "local",
+			id: `ollama:${openedAt}`,
+			name: "gemma4:12b",
+			openedAt,
+			models: [{ model: "gemma4:12b", tokens: { input: 10 * requests, cacheRead: 0, cacheWrite: 0, output: 5 * requests } }],
+			...fields,
+		});
+
+		beforeEach(() => {
+			journal = [];
+			load(openedAt, "gemma4:12b");
+			ask("2026-10-01T10:10:00.000Z", 0);
+			answer("2026-10-01T10:10:00.000Z", 0);
+			loadedModels = ["gemma4:12b"];
+		});
+
+		it("sends the hours and the model in memory, working then idle", async () => {
+			ask("2026-10-01T10:20:00.000Z", 9);
+			expect(await sync()).toMatchObject([{ providers: ["local"], sessions: [session({ status: "busy", lastActivityAt: "2026-10-01T10:10:00.000Z" })] }]);
+			expect(uploads[0].body.buckets).toEqual([
+				{ provider: "local", model: "gemma4:12b", hour: "2026-10-01T10:00:00.000Z", tokens: { input: 10, cacheRead: 0, cacheWrite: 0, output: 5 } },
+			]);
+
+			answer("2026-10-01T10:21:00.000Z", 9);
+			expect((await sync())[0].sessions).toEqual([session({ status: "idle", lastActivityAt: "2026-10-01T10:21:00.000Z" }, 2)]);
+			expect(uploads[0].body.buckets[0].tokens).toEqual({ input: 20, cacheRead: 0, cacheWrite: 0, output: 10 });
+		});
+
+		it("closes once the model that left the memory", async () => {
+			await sync();
+			loadedModels = [];
+
+			expect((await sync())[0].sessions).toEqual([session({ status: "closed", lastActivityAt: "2026-10-01T10:10:00.000Z" })]);
+			expect(await sync()).toEqual([]);
+		});
+
+		it("closes the model of an Ollama that is no longer there", async () => {
+			await sync();
+			journal = undefined;
+
+			expect((await sync())[0].sessions).toMatchObject([{ name: "gemma4:12b", status: "closed" }]);
+			expect(await sync()).toEqual([]);
+		});
+
+		it("keeps the session open while Ollama does not answer", async () => {
+			loadedModels = undefined;
+
+			expect((await sync())[0].sessions).toMatchObject([{ status: "idle" }]);
+		});
+
+		it("closes the previous model when another one is loaded, and sends a refused closing again", async () => {
+			await sync();
+			load("2026-10-01T10:30:00.000Z", "gpt-oss:20b");
+			loadedModels = ["gpt-oss:20b"];
+			responseStatus = 500;
+			await sync();
+			responseStatus = 204;
+
+			expect((await sync())[0].sessions).toMatchObject([
+				{ name: "gemma4:12b", status: "closed" },
+				{ name: "gpt-oss:20b", status: "idle" },
+			]);
+		});
+
+		it("follows the sessions of Claude Code and the local models apart", async () => {
+			openSessions = [{ id: "session", status: "busy", openedAt }];
+
+			expect(await sync()).toMatchObject([
+				{ providers: ["claude"], sessions: [{ provider: "claude", status: "busy" }] },
+				{ providers: ["local"], sessions: [{ provider: "local", status: "idle" }] },
+			]);
+		});
+
+		it("reads the whole journal again after a failure, without counting twice", async () => {
+			await sync();
+			const complete = journal!;
+			journal = new Proxy(complete, {
+				get: () => {
+					throw new Error("journalctl failed (1)");
+				},
+			});
+			expect(await sync()).toEqual([]);
+			expect((await collector().getStatus()).lastError).toBeNull();
+			journal = complete;
+
+			expect((await sync())[0].sessions).toEqual([session({ status: "idle", lastActivityAt: "2026-10-01T10:10:00.000Z" })]);
+			expect(uploads[0].body.buckets).toEqual([]);
+		});
+
+		it("says nothing on a workstation without Ollama", async () => {
+			journal = undefined;
+
+			expect(await sync()).toEqual([]);
+			expect(JSON.parse(await fs.promises.readFile(path.join(root, "data", "state.json"), "utf-8"))).not.toHaveProperty("ollama");
 		});
 	});
 

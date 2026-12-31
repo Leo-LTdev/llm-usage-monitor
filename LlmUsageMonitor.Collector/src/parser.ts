@@ -1,7 +1,7 @@
 import type { LlmBilledCost, LlmProvider, LlmTokenCounts } from "./types";
 
 /**
- * Pure parsing of the Claude Code, Codex and Copilot CLI session logs into hourly buckets.
+ * Pure parsing of the Claude Code, Codex and Copilot CLI session logs, and of the Ollama journal, into hourly buckets.
  * The state is plain JSON: it is persisted between runs so each file is read only once, from where the previous run stopped.
  */
 
@@ -49,6 +49,20 @@ export type ClaudeFileState = {
 	last?: { id: string; model: string; counts: LlmTokenCounts };
 };
 
+/** A model kept in memory by Ollama, followed like a session from its loading to its unloading. */
+export type LocalSession = { id: string; model: string; openedAt: string; lastActivityAt?: string; tokens: LlmTokenCounts };
+
+/** What the journal of Ollama says between two reads. */
+export type OllamaState = {
+	/** Position of the last line read. */
+	cursor?: string;
+	loaded?: LocalSession;
+	/** The requests being answered, by task. */
+	requests: Record<string, { prompt?: number; cached?: number; evaluated?: number; output?: number }>;
+	/** The sessions over since the last successful upload, by id. */
+	closed: Record<string, LocalSession>;
+};
+
 export type UsageState = {
 	/** Absolute totals by bucket key (see {@link bucketKey}). */
 	buckets: Record<string, LlmTokenCounts>;
@@ -65,6 +79,8 @@ export type UsageState = {
 export const emptyState = (): UsageState => ({ buckets: {}, dirty: {}, seen: {}, credits: {} });
 
 export const emptyClaudeFileState = (): ClaudeFileState => ({ models: {} });
+
+export const emptyOllamaState = (): OllamaState => ({ requests: {}, closed: {} });
 
 export const emptyCodexFileState = (): CodexFileState => ({ model: "unknown", hasRecords: false, lastTotal: -1 });
 
@@ -327,6 +343,58 @@ export function readCopilotLine(state: UsageState, fileId: string, line: string)
 		output: toNumber(usage.outputTokens),
 	};
 	record(state, id, "copilot", usage.model, entry.timestamp, counts, copilotCredits(usage.copilotUsage));
+}
+
+/**
+ * A line of the Ollama journal: the model it loads, then the steps of each request, as its llama.cpp runner writes them. The
+ * model is only named when it is loaded: Ollama must keep one at a time (OLLAMA_MAX_LOADED_MODELS=1).
+ */
+export function readOllamaLine(state: UsageState, ollama: OllamaState, time: number, line: string): void {
+	const at = new Date(time).toISOString();
+	const model = /msg="template selection" model=(\S+)/.exec(line)?.[1].replace(/^registry\.ollama\.ai\/(library\/)?/, "");
+	if (model) {
+		closeLocalSession(ollama);
+		ollama.loaded = { id: `ollama:${at}`, model, openedAt: at, tokens: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 } };
+		return;
+	}
+
+	const [, task, step] = /^slot .*\| task (\d+) \|\s+(.*)$/.exec(line) ?? [];
+	if (!ollama.loaded || !step) return;
+	if (step.startsWith("processing task")) ollama.requests[task] = {};
+	const request = ollama.requests[task];
+	if (!request) return;
+
+	const read = (pattern: RegExp) => {
+		const value = pattern.exec(step)?.[1];
+		return value === undefined ? undefined : Number(value);
+	};
+	request.prompt ??= read(/task\.n_tokens = (\d+)/);
+	// The first value is what the cache served, the next ones follow the reading of the prompt.
+	request.cached ??= read(/^cached n_tokens = (\d+)/);
+	request.evaluated ??= read(/^prompt eval time = .*\/\s+(\d+) tokens/);
+	request.output ??= read(/^eval time = .*\/\s+(\d+) tokens/);
+	const kept = read(/^stop processing: n_tokens = (\d+)/);
+	if (kept === undefined) return;
+
+	delete ollama.requests[task];
+	const { prompt = 0, cached = 0 } = request;
+	const counts = {
+		// An answer stopped by the user has no timing: its tokens are those the runner kept.
+		input: request.evaluated ?? Math.max(0, Math.min(kept, prompt) - cached),
+		cacheRead: cached,
+		cacheWrite: 0,
+		output: request.output ?? Math.max(0, kept - prompt),
+	};
+	record(state, `ollama:${at}:${task}`, "local", ollama.loaded.model, at, counts);
+	ollama.loaded.tokens = addCounts(ollama.loaded.tokens, counts);
+	ollama.loaded.lastActivityAt = at;
+}
+
+/** The model has left the memory. */
+export function closeLocalSession(ollama: OllamaState): void {
+	if (ollama.loaded) ollama.closed[ollama.loaded.id] = ollama.loaded;
+	delete ollama.loaded;
+	ollama.requests = {};
 }
 
 /**

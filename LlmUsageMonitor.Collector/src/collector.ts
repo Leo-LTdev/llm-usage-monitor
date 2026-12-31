@@ -8,19 +8,25 @@ import {
 	addCounts,
 	billedCost,
 	type ClaudeFileState,
+	closeLocalSession,
 	type CodexFileState,
 	emptyClaudeFileState,
 	emptyCodexFileState,
+	emptyOllamaState,
 	emptyState,
+	type LocalSession,
+	type OllamaState,
 	parseBucketKey,
 	prune,
 	readClaudeLine,
 	readCodexLine,
 	readCopilotLine,
+	readOllamaLine,
 	splitLines,
 	takeForgottenCopilotHours,
 	type UsageState,
 } from "./parser";
+import { findOllama, type Ollama } from "./ollama";
 import { defaultDataDir, defaultLogSources } from "./paths";
 import { listOpenClaudeSessions, type OpenSession } from "./sessions";
 import type { SessionSetup } from "./setup";
@@ -59,6 +65,8 @@ type PersistedState = {
 	usage: UsageState;
 	/** Claude Code sessions changed since the last successful upload. */
 	dirtySessions?: Record<string, true>;
+	/** Absent on a workstation without local models. */
+	ollama?: OllamaState;
 };
 
 const emptyStatus = (): PersistedStatus => ({ lastRunAt: null, lastSuccessAt: null, lastError: null, lastRunBy: null, trackedFiles: 0, pendingHours: 0 });
@@ -82,14 +90,17 @@ export type LlmUsageCollectorOptions = {
 	sources?: LogSource[];
 	/** @default listOpenClaudeSessions */
 	listSessions?: () => Promise<OpenSession[] | undefined>;
+	/** @default findOllama */
+	findOllama?: () => Ollama | undefined;
 	logger?: CollectorLogger;
 	now?: () => number;
 };
 
 /**
- * Follows the Claude Code, Codex and Copilot session logs of this workstation and uploads their hourly token usage to LLM Usage
- * Monitor, with the state of the Claude Code sessions. The state lives in the data folder, shared by every collector of the workstation and protected by a lock:
- * each run reads it again, so Elytools and the CLI can take turns.
+ * Follows the Claude Code, Codex and Copilot session logs and the local models of this workstation, and uploads their hourly token
+ * usage to LLM Usage Monitor, with the state of the Claude Code sessions and of the local models. The state lives in the data
+ * folder, shared by every collector of the workstation and protected by a lock: each run reads it again, so Elytools and the CLI
+ * can take turns.
  */
 export class LlmUsageCollector {
 	readonly dataDir: string;
@@ -164,10 +175,12 @@ export class LlmUsageCollector {
 		try {
 			state = await this.loadState();
 			await this.scan(state);
+			await this.scanOllama(state);
 			prune(state.usage, this.now(), RETENTION_DAYS);
 			await this.saveState(state);
 			await this.upload(state);
 			await this.uploadSessions(state);
+			await this.uploadLocalSessions(state);
 			status.lastSuccessAt = new Date(this.now()).toISOString();
 			status.lastError = null;
 			return { outcome: "uploaded" };
@@ -222,6 +235,27 @@ export class LlmUsageCollector {
 		for (const file of Object.keys(state.files)) {
 			if (!seen.has(file)) delete state.files[file];
 		}
+	}
+
+	private async scanOllama(state: PersistedState) {
+		const ollama = (this.options.findOllama ?? findOllama)();
+		if (!ollama) {
+			if (state.ollama) closeLocalSession(state.ollama);
+			return;
+		}
+		state.ollama ??= emptyOllamaState();
+		try {
+			for await (const { cursor, time, message } of ollama.readJournal(state.ollama.cursor)) {
+				readOllamaLine(state.usage, state.ollama, time, message);
+				state.ollama.cursor = cursor;
+			}
+		} catch (error) {
+			// The next run reads everything again: the ids of the requests and of the sessions keep the counts right.
+			state.ollama = emptyOllamaState();
+			this.logger.warn("Cannot read the Ollama journal", { error: (error as Error).message });
+		}
+		const { loaded } = state.ollama;
+		if (loaded && (await ollama.listLoaded())?.includes(loaded.model) === false) closeLocalSession(state.ollama);
 	}
 
 	private async listLogs(root: string): Promise<string[]> {
@@ -305,11 +339,27 @@ export class LlmUsageCollector {
 			};
 		};
 		const sent = [...open.map((session) => describe(session.id, session)), ...closed.map((id) => describe(id))];
-		await this.post("sessions", { sessions: sent });
+		await this.post("sessions", { providers: ["claude"], sessions: sent });
 
 		if (dirty.length === 0) return;
 		const done = new Set(sent.map((session) => session.id));
 		state.dirtySessions = Object.fromEntries(dirty.filter((id) => logs.has(id) && !done.has(id)).map((id) => [id, true as const]));
+		await this.saveState(state);
+	}
+
+	/** Sends the local model in memory, and those that left it since the last upload. */
+	private async uploadLocalSessions(state: PersistedState) {
+		if (!state.ollama) return;
+		const { loaded, requests, closed } = state.ollama;
+		const describe = ({ model, tokens, ...session }: LocalSession, status: string) => ({ provider: "local", ...session, name: model, status, models: [{ model, tokens }] });
+		const sessions = Object.values(closed)
+			.slice(1 - MAX_SESSIONS)
+			.map((session) => describe(session, "closed"));
+		if (loaded) sessions.push(describe(loaded, Object.keys(requests).length > 0 ? "busy" : "idle"));
+		if (sessions.length === 0) return;
+
+		await this.post("sessions", { providers: ["local"], sessions });
+		state.ollama.closed = {};
 		await this.saveState(state);
 	}
 

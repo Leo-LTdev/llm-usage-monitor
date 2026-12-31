@@ -4,6 +4,8 @@ Reads the Claude Code, Codex and Copilot CLI session logs of a workstation (`~/.
 
 It also uploads the Claude Code sessions (`POST /api/sessions`): their name, whether they work, wait for the user or are closed, when they were opened and their tokens. The state comes from `claude agents --json`; without it (no or old Claude Code), no session is sent. Nothing of a conversation, nor the folder of the project, leaves the workstation.
 
+On Linux, it follows as well the local models that Ollama runs as a systemd service (`ollama.service`, of the user or of the machine): the journal of the service gives the name of the model and the tokens of each request, `http://127.0.0.1:11434/api/ps` says when the model leaves the memory. A model is sent like a session, from its loading to its unloading. The journal only names a model when it loads: keep `OLLAMA_MAX_LOADED_MODELS=1`. The journal of a machine service is readable by the groups `adm` and `systemd-journal`.
+
 The Copilot CLI logs what GitHub bills for each call: the collector sends that cost with the tokens, so a new Copilot model needs no update. The monitor prices the Claude Code and Codex tokens itself.
 
 One package, two uses:
@@ -53,7 +55,7 @@ Each sync also sends what the new AI sessions of the workstation start with: the
 | File                        | Content                                                                     |
 | --------------------------- | --------------------------------------------------------------------------- |
 | `machine-id`                | Stable workstation id, generated once                                       |
-| `state.json`, `status.json` | Read offsets, hourly totals not uploaded yet; last run                      |
+| `state.json`, `status.json` | Read positions, hourly totals not uploaded yet; last run                    |
 | `proposal.json`             | Last proposal announced, so that it is announced once                       |
 | `previous-guide.md`         | The prompt replaced by the last accepted proposal                           |
 | `sync.lock`                 | One sync at a time; taken over when its process is gone or after 15 minutes |
