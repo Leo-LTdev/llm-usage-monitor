@@ -37,7 +37,7 @@ Cible : un Debian 13. L'exécutable est unique : il tourne directement sous syst
 
 Ne jamais utiliser `tailscale funnel` : il publierait l'application sur Internet. Elle répondrait 401, faute de compte, mais serait visible.
 
-Mise à jour : remplacer l'exécutable, puis `systemctl restart llm-usage-monitor`. Retour arrière : remettre le précédent.
+Mise à jour : remplacer l'exécutable, puis `systemctl restart llm-usage-monitor`. Retour arrière : remettre le précédent. En dessous de la 1.6.0, remettre aussi une copie de la base d'avant les modèles locaux : cette version ne les connaît pas, et ses pages Sessions et Usage échouent.
 
 ## Accès
 
