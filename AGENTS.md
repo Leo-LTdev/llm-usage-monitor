@@ -37,7 +37,9 @@ Le tag déclenche `.github/workflows/release.yml`.
 
 ## Déploiement
 
-`./deploy/deploy.ps1 -Version X.Y.Z`. Détails : [`deploy/README.md`](deploy/README.md).
+Ce fork ne se déploie pas à la main : le serveur installe chaque nuit la dernière release, et revient à la précédente si elle ne marche pas. Pousser une étiquette `vX.Y.Z`, c'est donc mettre en production. L'étiquette se pousse seule, jamais avec `--tags`, car un clone peut contenir celles du projet d'origine : `git push origin main:refs/tags/vX.Y.Z`.
+
+`deploy/` ([README](deploy/README.md)) sert à une installation sans ce serveur.
 
 ## Docs
 
