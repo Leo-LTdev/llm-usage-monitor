@@ -63,6 +63,15 @@ describe("HistoryPage", () => {
 	});
 });
 
+/** jsdom has no layout: without a size, the chart draws nothing. */
+function giveChartsASize() {
+	const computedStyle = window.getComputedStyle.bind(window);
+	vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+		const style = computedStyle(element, pseudo);
+		return new Proxy(style, { get: (target, key) => (key === "width" ? "400px" : key === "height" ? "280px" : Reflect.get(target, key, target)) });
+	});
+}
+
 describe("HistoryCard", () => {
 	const requests: string[] = [];
 
@@ -122,16 +131,37 @@ describe("HistoryCard", () => {
 		expect(queries).toHaveLength(count + 1);
 	});
 
+	it("marks the triggers at the bottom of the chart, away from the curves", async () => {
+		giveChartsASize();
+		const runs = [
+			run({ id: "auto", provider: "claude", manual: false, status: "succeeded", startedAt: iso(-2 * hour) }),
+			run({ id: "manual", provider: "claude", manual: true, status: "succeeded", startedAt: iso(-1.5 * hour) }),
+			run({ id: "failed", provider: "claude", manual: false, status: "failed", startedAt: iso(-hour) }),
+			// Before the first reading, so outside the time axis.
+			run({ id: "early", provider: "claude", manual: false, status: "succeeded", startedAt: iso(-20 * hour) }),
+		];
+		server.use(http.get(`${apiUrl}/api/history`, () => HttpResponse.json({ ...history24h, triggerRuns: runs })));
+
+		const { container } = renderPage(<HistoryPage />);
+
+		const [auto, manual, failed] = await waitFor(() => {
+			const marks = [...container.querySelectorAll(".trigger-mark")];
+			expect(marks).toHaveLength(3);
+			return marks;
+		});
+		// A line across the chart, in the colour of a series, reads as a drop of that series to 0%.
+		expect(container.querySelectorAll(".MuiChartsReferenceLine-root")).toHaveLength(0);
+		expect(Number(auto.getAttribute("y2")) - Number(auto.getAttribute("y1"))).toBeLessThanOrEqual(12);
+		expect(auto.getAttribute("stroke-dasharray")).toBeNull();
+		expect(manual.getAttribute("stroke-dasharray")).not.toBeNull();
+		expect(failed.getAttribute("stroke")).not.toBe(auto.getAttribute("stroke"));
+	});
+
 	it.each([
 		["holds the last reading until the next one instead of drawing a slope", false],
 		["joins the peaks of a long period with a curve", true],
 	])("%s", async (_, peaks) => {
-		// jsdom has no layout: without a width, the chart draws nothing.
-		const computedStyle = window.getComputedStyle.bind(window);
-		vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
-			const style = computedStyle(element, pseudo);
-			return new Proxy(style, { get: (target, key) => (key === "width" ? "400px" : key === "height" ? "280px" : Reflect.get(target, key, target)) });
-		});
+		giveChartsASize();
 		server.use(http.get(`${apiUrl}/api/history`, () => HttpResponse.json({ ...history24h, peaks })));
 
 		const { container } = renderPage(<HistoryPage />);

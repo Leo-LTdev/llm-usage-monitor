@@ -1,10 +1,10 @@
 import { Box, Chip, CircularProgress, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material";
-import { ChartsReferenceLine } from "@mui/x-charts/ChartsReferenceLine";
+import { useDrawingArea, useXScale } from "@mui/x-charts/hooks";
 import { LineChart } from "@mui/x-charts/LineChart";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { getHistoryOptions } from "@/core/apis/generated/@tanstack/react-query.gen";
-import type { UsageHistory } from "@/core/apis/generated/types.gen";
+import type { TriggerRun, UsageHistory } from "@/core/apis/generated/types.gen";
 import { providerColor, providerLabel, timeAxisHeight, windowColor, windowLabel } from "@/core/dashboard";
 import { fmtDate, fmtDayLabel, fmtHour, fmtPercent } from "@/core/format";
 import { QueryError } from "@components/QueryError";
@@ -70,9 +70,33 @@ export function describeChart(series: Series[], peaks = false): string[] {
 	});
 }
 
+/** Short marks standing on the time axis: a line across the chart, in the colour of a series, reads as a drop of that series to 0%. */
+const TriggerMarks = ({ runs }: { runs: TriggerRun[] }) => {
+	const theme = useTheme();
+	const { left, top, width, height } = useDrawingArea();
+	const xScale = useXScale<"time">();
+	const bottom = top + height;
+	return runs.map((run) => {
+		const x = xScale(new Date(run.startedAt));
+		if (x === undefined || x < left || x > left + width) return null;
+		return (
+			<line
+				key={run.id}
+				className="trigger-mark"
+				x1={x}
+				x2={x}
+				y1={bottom - 10}
+				y2={bottom}
+				stroke={run.status === "failed" ? theme.palette.error.main : providerColor[run.provider]}
+				strokeWidth={2}
+				strokeDasharray={run.manual ? "4 2" : undefined}
+			/>
+		);
+	});
+};
+
 /** Usage history over a chosen period. Its own clock ticks every minute: the chart is never redrawn for a countdown. */
 export const HistoryCard = ({ durations }: { durations: Record<string, number | null> }) => {
-	const theme = useTheme();
 	const now = useNow(60_000);
 	const [period, setPeriod] = useState<Period>("24h");
 	const [customDates, setCustomDates] = useState(() => ({ from: toDateInput(Date.now() - 30 * dayMs), to: toDateInput(Date.now()) }));
@@ -186,21 +210,12 @@ export const HistoryCard = ({ durations }: { durations: Record<string, number | 
 					</Box>
 					<LineChart height={280} skipAnimation hideLegend grid={{ horizontal: true }} xAxis={xAxis} yAxis={yAxis} series={series}>
 						{/* Four triggers a day would cover a long period. */}
-						{(data.peaks ? [] : data.triggerRuns).map((run) => (
-							<ChartsReferenceLine
-								key={run.id}
-								x={new Date(run.startedAt)}
-								lineStyle={{
-									stroke: run.status === "failed" ? theme.palette.error.main : providerColor[run.provider],
-									strokeDasharray: run.manual ? "4 4" : undefined,
-								}}
-							/>
-						))}
+						<TriggerMarks runs={data.peaks ? [] : data.triggerRuns} />
 					</LineChart>
 					<Typography variant="caption" sx={{ color: "text.secondary" }}>
 						{data.peaks
 							? "Each point is the moment of highest use of its period (2 h to 1 day)."
-							: "The last known value is carried over between readings. Vertical lines: triggers (dashed: manual, red: failed)."}
+							: "The last known value is carried over between readings. Marks at the bottom: triggers (dashed: manual, red: failed)."}
 						{startsLate && ` First reading: ${fmtDate(firstReading)}.`}
 					</Typography>
 				</>
