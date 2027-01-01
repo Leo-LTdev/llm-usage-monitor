@@ -89,7 +89,12 @@ export const HistoryCard = ({ durations }: { durations: Record<string, number | 
 	const { data, isPending } = history;
 	const chart = useMemo(() => (data ? toChart(data, durations) : null), [data, durations]);
 	const shown = useMemo(() => (chart?.series ?? []).filter((item) => !hidden.includes(item.key)), [chart, hidden]);
-	const series = useMemo(() => shown.map((item) => ({ id: item.key, label: item.label, data: item.data, color: item.color, showMark: false, connectNulls: false })), [shown]);
+	// A reading holds until the next one: a slope would show values never read, for hours when the server was off.
+	const curve = data?.peaks ? ("monotoneX" as const) : ("stepAfter" as const);
+	const series = useMemo(
+		() => shown.map((item) => ({ id: item.key, label: item.label, data: item.data, color: item.color, curve, showMark: false, connectNulls: false })),
+		[shown, curve]
+	);
 	const span = data ? Date.parse(data.to) - Date.parse(data.from) : 0;
 	const firstReading = chart?.times[0]?.getTime();
 	const startsLate = data !== undefined && firstReading !== undefined && firstReading - Date.parse(data.from) > dayMs;

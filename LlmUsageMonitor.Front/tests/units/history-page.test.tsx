@@ -1,6 +1,7 @@
+import { lineClasses } from "@mui/x-charts/LineChart";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { HistoryPage } from "@pages/HistoryPage";
 import { apiUrl, dashboard, history24h, hour, iso, run } from "./fixtures";
 import { mockApi, renderPage } from "./render";
@@ -65,6 +66,8 @@ describe("HistoryPage", () => {
 describe("HistoryCard", () => {
 	const requests: string[] = [];
 
+	afterEach(() => vi.restoreAllMocks());
+
 	it("draws the series, toggles them and switches the period", async () => {
 		server.use(
 			http.get(`${apiUrl}/api/history`, ({ request }) => {
@@ -117,6 +120,29 @@ describe("HistoryCard", () => {
 		await waitFor(() => expect(queries.at(-1)).toEqual({ from: new Date(2026, 2, 1).toISOString(), to: new Date(2026, 2, 3).toISOString() }));
 		// Reversed dates were never sent.
 		expect(queries).toHaveLength(count + 1);
+	});
+
+	it.each([
+		["holds the last reading until the next one instead of drawing a slope", false],
+		["joins the peaks of a long period with a curve", true],
+	])("%s", async (_, peaks) => {
+		// jsdom has no layout: without a width, the chart draws nothing.
+		const computedStyle = window.getComputedStyle.bind(window);
+		vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+			const style = computedStyle(element, pseudo);
+			return new Proxy(style, { get: (target, key) => (key === "width" ? "400px" : key === "height" ? "280px" : Reflect.get(target, key, target)) });
+		});
+		server.use(http.get(`${apiUrl}/api/history`, () => HttpResponse.json({ ...history24h, peaks })));
+
+		const { container } = renderPage(<HistoryPage />);
+
+		const lines = await waitFor(() => {
+			const paths = [...container.querySelectorAll(`.${lineClasses.line}`)].map((path) => path.getAttribute("d") ?? "");
+			expect(paths).toHaveLength(2);
+			return paths;
+		});
+		// "C" is a smooth segment of an SVG path: between two readings, it shows values that were never read.
+		expect(lines.some((line) => line.includes("C"))).toBe(peaks);
 	});
 
 	it("shows an error with a retry when the chart cannot be loaded", async () => {
