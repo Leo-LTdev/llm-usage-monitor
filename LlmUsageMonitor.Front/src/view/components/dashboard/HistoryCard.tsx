@@ -117,7 +117,15 @@ export const HistoryCard = ({ durations }: { durations: Record<string, number | 
 				<Typography variant="h6" component="h2" sx={{ fontWeight: 700 }}>
 					History · % remaining
 				</Typography>
-				<ToggleButtonGroup size="small" exclusive value={period} onChange={(_, value: Period | null) => value && setPeriod(value)} aria-label="History period">
+				<ToggleButtonGroup
+					size="small"
+					exclusive
+					value={period}
+					onChange={(_, value: Period | null) => value && setPeriod(value)}
+					aria-label="History period"
+					// On a phone, tighter buttons keep each label on one line.
+					sx={{ "& .MuiToggleButton-root": { whiteSpace: "nowrap", px: { xs: 0.75, sm: 1.75 } } }}
+				>
 					{(Object.keys(periodLabel) as Period[]).map((key) => (
 						<ToggleButton key={key} value={key}>
 							{periodLabel[key]}
